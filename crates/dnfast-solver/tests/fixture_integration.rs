@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 

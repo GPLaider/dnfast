@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "internal.h"
 
 dnfast_status dnfast_transaction_verify_db(dnfast_context *context, dnfast_error *error) {

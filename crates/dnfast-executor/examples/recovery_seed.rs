@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::{io::Write, time::Duration};
 
 const ID: &str = "018f1234-5678-7abc-8def-0123456789ab";

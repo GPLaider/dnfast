@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 pub const MAX_FILELISTS_COMPRESSED_BYTES: u64 = 1024 * 1024 * 1024;
 pub const MAX_FILELISTS_OPEN_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 pub const MAX_TOTAL_OPEN_BYTES: u64 = 16 * 1024 * 1024 * 1024;

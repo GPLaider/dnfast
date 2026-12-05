@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use dnfast_core::{
     Action, Architecture, CanonicalPlan, Evra, InstalledInventory, InstalledPackage, PackageAction,
     PackageReason, PlanIntegrity, RepositoryBinding, Sha256Digest, SolverPolicy, TransactionIntent,

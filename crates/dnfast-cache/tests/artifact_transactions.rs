@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::{
     io::{BufRead, Cursor, Read, Write},
     process::{Command, Stdio},

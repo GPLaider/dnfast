@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use dnfast_state::{JournalEntry, JournalStore, TransactionId, TransactionState};
 
 use crate::{args::HistorySource, rendering::escaped_field};

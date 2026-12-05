@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use crate::RefreshError;
 
 pub(crate) fn validate_https(url: &str) -> Result<(), RefreshError> {

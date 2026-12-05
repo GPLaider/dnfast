@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 const VALID: &[u8] = br#"---
 document: modulemd
 version: 2

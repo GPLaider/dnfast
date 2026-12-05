@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use sha2::{Digest as _, Sha256};
 
 use crate::input_model::{InputArtifact, InputFile, InputRepository};

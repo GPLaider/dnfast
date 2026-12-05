@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::{env, fs, time::Duration};
 
 use dnfast_native_sys::{Context, Keyring, PoolArchitecture};

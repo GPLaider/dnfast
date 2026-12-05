@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::{collections::BTreeSet, os::fd::OwnedFd, path::Path, sync::Arc};
 
 use rustix::fs::{FlockOperation, flock};
