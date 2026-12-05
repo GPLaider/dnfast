@@ -435,7 +435,7 @@ impl Context {
             interrupt: Box::new(interrupt),
             transaction_start: Box::new(|| true),
         });
-        // SAFETY: [Category 8 — FFI boundary UB] C returns a fully initialized value.
+        // SAFETY: C returns a fully initialized value.
         let defaults = unsafe { dnfast_limits_default() };
         let limits = RawLimits {
             abi_version: ABI_VERSION,
@@ -458,7 +458,7 @@ impl Context {
             symbol: std::ptr::null_mut(),
             message: std::ptr::null_mut(),
         };
-        // SAFETY: [Categories 5 and 8 — invalid values/FFI] all pointers target live,
+        // SAFETY: all pointers target live,
         // initialized values and C writes only the out parameters during this call.
         let status = unsafe { dnfast_context_open(&limits, &callbacks, &mut raw, &mut error) };
         if status != 0 {
@@ -484,7 +484,7 @@ impl Context {
             symbol: std::ptr::null_mut(),
             message: std::ptr::null_mut(),
         };
-        // SAFETY: [Categories 3 and 8 — dangling/FFI] `self.raw` is owned and live,
+        // SAFETY: `self.raw` is owned and live,
         // and mutable access enforces the C context's single-threaded call discipline.
         let status = unsafe { dnfast_context_check(self.raw.as_ptr(), &mut error) };
         match status {
@@ -982,7 +982,7 @@ impl Context {
             installed: u8::from(installed),
         };
         let mut error = empty_error();
-        // SAFETY: [Category 8 — FFI boundary UB] strings and input remain live for
+        // SAFETY: strings and input remain live for
         // the synchronous call; the native context is uniquely borrowed.
         let status = unsafe {
             if include_filelists {
@@ -1001,7 +1001,7 @@ impl Context {
     pub fn add_rpmdb(&mut self, root: &str) -> Result<(), NativeError> {
         let root = c_string(root)?;
         let mut error = empty_error();
-        // SAFETY: [Category 8 — FFI boundary UB] root is NUL-terminated and live
+        // SAFETY: root is NUL-terminated and live
         // for the synchronous call; the context is uniquely borrowed.
         let status =
             unsafe { dnfast_solver_add_rpmdb(self.raw.as_ptr(), root.as_ptr(), &mut error) };
@@ -1014,7 +1014,7 @@ impl Context {
 
     pub fn prepare_solver(&mut self) -> Result<(), NativeError> {
         let mut error = empty_error();
-        // SAFETY: [Category 8 — FFI boundary UB] the native context is live and
+        // SAFETY: the native context is live and
         // uniquely borrowed for the synchronous index-finalization call.
         let status = unsafe { dnfast_solver_prepare(self.raw.as_ptr(), &mut error) };
         if status == 0 {
@@ -1137,7 +1137,7 @@ impl Context {
             SolveOperation::DistroSync => 5,
             SolveOperation::Autoremove => 6,
         };
-        // SAFETY: [Category 8 — FFI boundary UB] request is valid for this
+        // SAFETY: request is valid for this
         // synchronous call and native result storage remains context-owned.
         let status = unsafe {
             if raw_mappings.is_empty() {
@@ -1318,7 +1318,7 @@ fn invalid_repository_evidence(symbol: &str) -> NativeError {
 }
 
 fn copy_items(raw: NonNull<RawContext>, mode: u8) -> Result<Vec<String>, NativeError> {
-    // SAFETY: [Categories 3 and 8 — dangling/FFI] raw is a live owned context;
+    // SAFETY: raw is a live owned context;
     // native getters return context-owned NUL strings copied before mutation.
     let count = unsafe {
         if mode < 3 {
@@ -1374,7 +1374,7 @@ fn copy_obsoletes(raw: NonNull<RawContext>) -> Vec<Option<String>> {
 }
 
 fn copy_requested_specs(raw: NonNull<RawContext>) -> Result<Vec<Option<String>>, NativeError> {
-    // SAFETY: [Category 8 — FFI boundary UB] raw is a live context and the C
+    // SAFETY: raw is a live context and the C
     // getter returns either NULL or a context-owned NUL string before mutation.
     let count = unsafe { dnfast_solver_action_count(raw.as_ptr()) };
     (0..count)
@@ -1387,7 +1387,7 @@ fn copy_requested_specs(raw: NonNull<RawContext>) -> Result<Vec<Option<String>>,
 }
 
 fn copy_requested_relation_kinds(raw: NonNull<RawContext>) -> Result<Vec<bool>, NativeError> {
-    // SAFETY: [Category 8 — FFI boundary UB] raw is live and the scalar getter
+    // SAFETY: raw is live and the scalar getter
     // reads only a bounded context-owned provenance array.
     let count = unsafe { dnfast_solver_action_count(raw.as_ptr()) };
     (0..count)
@@ -1408,7 +1408,7 @@ fn copy_requested_relation_kinds(raw: NonNull<RawContext>) -> Result<Vec<bool>, 
 }
 
 fn copy_satisfied_specs(raw: NonNull<RawContext>) -> Result<Vec<String>, NativeError> {
-    // SAFETY: [Category 8 — FFI boundary UB] raw owns stable no-op selector
+    // SAFETY: raw owns stable no-op selector
     // strings until the next solve or context destruction.
     let count = unsafe { dnfast_solver_satisfied_spec_count(raw.as_ptr()) };
     (0..count)
@@ -1429,7 +1429,7 @@ fn copy_requested_spec(pointer: *const c_char) -> Result<Option<String>, NativeE
     if pointer.is_null() {
         return Ok(None);
     }
-    // SAFETY: [Category 8 — FFI boundary UB] this boundary accepts only a
+    // SAFETY: this boundary accepts only a
     // non-null C string returned by the getter, which owns it until mutation.
     unsafe { CStr::from_ptr(pointer) }
         .to_str()
@@ -1443,7 +1443,7 @@ fn copy_requested_spec(pointer: *const c_char) -> Result<Option<String>, NativeE
 }
 
 fn copy_decisions(raw: NonNull<RawContext>) -> Result<Vec<DecisionOutput>, NativeError> {
-    // SAFETY: [Categories 3 and 8 — dangling/FFI] raw owns stable decision
+    // SAFETY: raw owns stable decision
     // storage until the next solve or context destruction.
     let count = unsafe { dnfast_solver_decision_count(raw.as_ptr()) };
     let mut output = Vec::with_capacity(count);
@@ -1493,7 +1493,7 @@ fn take_error(raw: &mut RawError) -> NativeError {
         if pointer.is_null() {
             return String::new();
         }
-        // SAFETY: [Category 8 — FFI boundary UB] native errors own NUL-terminated
+        // SAFETY: native errors own NUL-terminated
         // strings until `dnfast_error_free`, and this copy occurs before that call.
         unsafe { CStr::from_ptr(pointer) }
             .to_string_lossy()
@@ -1505,7 +1505,7 @@ fn take_error(raw: &mut RawError) -> NativeError {
         symbol: text(raw.symbol),
         message: text(raw.message),
     };
-    // SAFETY: [Category 12 — invalid free] `raw` was initialized by the ABI and
+    // SAFETY: `raw` was initialized by the ABI and
     // this function consumes its owned strings exactly once.
     unsafe { dnfast_error_free(raw) };
     error
@@ -1513,7 +1513,7 @@ fn take_error(raw: &mut RawError) -> NativeError {
 
 impl Drop for Context {
     fn drop(&mut self) {
-        // SAFETY: [Categories 3 and 12 — dangling/double free] `raw` is uniquely
+        // SAFETY: `raw` is uniquely
         // owned by this Context and Drop runs exactly once.
         unsafe { dnfast_context_free(self.raw.as_ptr()) };
     }

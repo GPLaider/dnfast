@@ -25,9 +25,6 @@ execution order, raw measurements, and integrity receipts with performance chang
 
 ## Contributions and provenance
 
-The repository history begins from the imported source described in
-[`IMPORT_PROVENANCE.md`](IMPORT_PROVENANCE.md); it is not an upstream lineage reconstruction. Only
-submit work that you have the right to license under `GPL-2.0-or-later`.
-
+Only submit work that you have the right to license under `GPL-2.0-or-later`.
 Disclose substantial AI assistance with an `Assisted-by:` trailer. The human contributor remains
 responsible for the complete change, its licensing, its tests, and its safety properties.

@@ -153,7 +153,7 @@ impl Context {
             upgrade: mode as u8,
         };
         let mut error = empty_error();
-        // SAFETY: [Category 8 — FFI boundary UB] all pointers remain live for this
+        // SAFETY: all pointers remain live for this
         // synchronous call; native duplicates the fd and copies the identity.
         let status = unsafe {
             dnfast_transaction_add_install(
@@ -177,7 +177,7 @@ impl Context {
         digest: &[u8; 32],
     ) -> Result<(), NativeError> {
         let mut error = empty_error();
-        // SAFETY: [Category 8 — FFI boundary UB] digest is an initialized fixed
+        // SAFETY: digest is an initialized fixed
         // array and the native context is uniquely borrowed.
         let status = unsafe {
             dnfast_transaction_add_erase(self.raw.as_ptr(), instance, digest.as_ptr(), &mut error)
@@ -214,7 +214,7 @@ impl Context {
     }
 
     pub fn transaction_problems(&self) -> Result<Vec<String>, NativeError> {
-        // SAFETY: [Category 8 — FFI boundary UB] immutable getters borrow the live context.
+        // SAFETY: immutable getters borrow the live context.
         let count = unsafe { dnfast_transaction_problem_count(self.raw.as_ptr()) };
         (0..count)
             .map(|index| {
@@ -264,7 +264,7 @@ impl Context {
 
     #[cfg(feature = "test-fixtures")]
     pub fn fixture_fail_transaction_callback(&mut self, point: u8) {
-        // SAFETY: [Category 8 — FFI boundary UB] fixture mutation uses a live,
+        // SAFETY: fixture mutation uses a live,
         // uniquely borrowed context before a synchronous transaction call.
         unsafe { dnfast_transaction_fixture_fail_callback(self.raw.as_ptr(), point) }
     }
