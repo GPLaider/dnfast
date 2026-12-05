@@ -12,7 +12,7 @@ pub(crate) struct CallbackState {
 }
 
 pub(crate) unsafe extern "C" fn interrupt_trampoline(user_data: *mut c_void) -> i32 {
-    // SAFETY: [Category 8 — FFI boundary UB] Context owns this stable Box until
+    // SAFETY: Context owns this stable Box until
     // native teardown and C invokes it synchronously on the owner thread.
     let state = unsafe { &mut *user_data.cast::<CallbackState>() };
     match catch_unwind(AssertUnwindSafe(|| (state.interrupt)())) {
@@ -23,7 +23,7 @@ pub(crate) unsafe extern "C" fn interrupt_trampoline(user_data: *mut c_void) -> 
 }
 
 pub(crate) unsafe extern "C" fn transaction_start_trampoline(user_data: *mut c_void) -> i32 {
-    // SAFETY: [Category 8 — FFI boundary UB] Context owns this stable Box until
+    // SAFETY: Context owns this stable Box until
     // native teardown and C invokes it synchronously on the owner thread.
     let state = unsafe { &mut *user_data.cast::<CallbackState>() };
     match catch_unwind(AssertUnwindSafe(|| (state.transaction_start)())) {

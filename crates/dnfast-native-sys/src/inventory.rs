@@ -142,7 +142,7 @@ impl Context {
         let expected_cookie = expected_cookie.map(c_string).transpose()?;
         let mut error = empty_error();
         let mut cache_hit = 0_u8;
-        // SAFETY: [Category 8 — FFI boundary UB] root and error are live for
+        // SAFETY: root and error are live for
         // the synchronous call; the optional cookie pointer is either null or
         // references a live CString, and unique access serializes mutation.
         let status = unsafe {
@@ -177,7 +177,7 @@ impl Context {
     ) -> Result<(), NativeError> {
         let root = c_string(root)?;
         let mut error = empty_error();
-        // SAFETY: [Category 8 — FFI boundary UB] arguments are live for the
+        // SAFETY: arguments are live for the
         // synchronous call and the native context is uniquely borrowed.
         let milliseconds = u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX);
         let status = unsafe {
@@ -209,7 +209,7 @@ impl Context {
         let expected_cookie = expected_cookie.map(c_string).transpose()?;
         let mut error = empty_error();
         let mut cache_hit = 0_u8;
-        // SAFETY: [Category 8 — FFI boundary UB] unique access and the native
+        // SAFETY: unique access and the native
         // write-context state satisfy the synchronous call contract; the
         // optional cookie is null or a live CString.
         let status = unsafe {
@@ -275,18 +275,18 @@ impl Context {
     }
 
     pub fn end_inventory_write(&mut self) {
-        // SAFETY: [Category 8 — FFI boundary UB] teardown is idempotent on this
+        // SAFETY: teardown is idempotent on this
         // live, uniquely borrowed context.
         unsafe { dnfast_inventory_write_end(self.raw.as_ptr()) }
     }
 
     pub fn rpm_run_count(&self) -> u64 {
-        // SAFETY: [Category 8 — FFI boundary UB] immutable getter on live context.
+        // SAFETY: immutable getter on live context.
         unsafe { dnfast_inventory_rpm_run_count(self.raw.as_ptr()) }
     }
 
     pub fn run_counts(&self) -> (u64, u64) {
-        // SAFETY: [Category 8 — FFI boundary UB] immutable getters on live context.
+        // SAFETY: immutable getters on live context.
         unsafe {
             (
                 dnfast_inventory_test_count(self.raw.as_ptr()),
@@ -298,7 +298,7 @@ impl Context {
     pub fn test_run(&mut self) -> Result<i32, NativeError> {
         let mut error = empty_error();
         let mut result = 0;
-        // SAFETY: [Category 8 — FFI boundary UB] unique live context and both
+        // SAFETY: unique live context and both
         // out-parameters remain initialized and live for the call.
         let status =
             unsafe { dnfast_inventory_test_run(self.raw.as_ptr(), &mut result, &mut error) };
@@ -310,7 +310,7 @@ impl Context {
     }
 
     pub fn inventory_call_order(&self) -> (u64, u64) {
-        // SAFETY: [Category 8 — FFI boundary UB] immutable getters on live context.
+        // SAFETY: immutable getters on live context.
         unsafe {
             (
                 dnfast_inventory_keyring_sequence(self.raw.as_ptr()),
@@ -322,7 +322,7 @@ impl Context {
     pub fn run(&mut self) -> Result<i32, NativeError> {
         let mut error = empty_error();
         let mut result = 0;
-        // SAFETY: [Category 8 — FFI boundary UB] unique live context and both
+        // SAFETY: unique live context and both
         // out-parameters remain initialized for the non-cancellable call.
         let status = unsafe { dnfast_inventory_run(self.raw.as_ptr(), &mut result, &mut error) };
         if status == 0 {
@@ -334,7 +334,7 @@ impl Context {
 
     #[cfg(feature = "test-fixtures")]
     pub fn fixture_fail_next_test(&mut self) {
-        // SAFETY: [Category 8 — FFI boundary UB] fixture flag mutation on the
+        // SAFETY: fixture flag mutation on the
         // unique live context occurs before any concurrent native call.
         unsafe { dnfast_inventory_fixture_fail_next_test(self.raw.as_ptr()) }
     }
@@ -433,12 +433,12 @@ pub(crate) unsafe fn fixture_global_counts() -> (u64, u64) {
 
 #[cfg(feature = "test-fixtures")]
 pub fn fixture_reset_inventory_counts() {
-    // SAFETY: [Category 8 — FFI boundary UB] atomic native fixture reset has no pointers.
+    // SAFETY: atomic native fixture reset has no pointers.
     unsafe { fixture_reset_global_counts() }
 }
 
 #[cfg(feature = "test-fixtures")]
 pub fn fixture_inventory_counts() -> (u64, u64) {
-    // SAFETY: [Category 8 — FFI boundary UB] atomic native fixture getters have no pointers.
+    // SAFETY: atomic native fixture getters have no pointers.
     unsafe { fixture_global_counts() }
 }

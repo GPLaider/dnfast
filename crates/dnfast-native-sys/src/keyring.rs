@@ -108,7 +108,7 @@ impl Keyring {
             .collect::<Vec<_>>();
         let mut raw = std::ptr::null_mut();
         let mut error = empty_error();
-        // SAFETY: [Category 8 — FFI boundary UB] every blob borrows live bytes
+        // SAFETY: every blob borrows live bytes
         // for this synchronous call and both out-pointers are initialized.
         let status =
             unsafe { dnfast_keyring_open(blobs.as_ptr(), blobs.len(), &mut raw, &mut error) };
@@ -140,7 +140,7 @@ impl Keyring {
             signing_fingerprint: [0; 41],
         };
         let mut error = empty_error();
-        // SAFETY: [Category 8 — FFI boundary UB] keyring and output are live;
+        // SAFETY: keyring and output are live;
         // native duplicates fd and never assumes ownership of the caller fd.
         let status =
             unsafe { dnfast_keyring_verify_fd(self.raw.as_ptr(), fd, &mut package, &mut error) };
@@ -161,7 +161,7 @@ impl Keyring {
     pub fn fixture() -> Result<Self, NativeError> {
         let mut raw = std::ptr::null_mut();
         let mut error = empty_error();
-        // SAFETY: [Category 8 — FFI boundary UB] both out-pointers are live and
+        // SAFETY: both out-pointers are live and
         // native initializes ownership only on successful return.
         let status = unsafe { dnfast_keyring_fixture_open(&mut raw, &mut error) };
         if status != 0 {
@@ -194,7 +194,7 @@ pub struct VerifiedPackage {
 }
 
 fn text<const N: usize>(value: &[std::ffi::c_char; N]) -> Result<String, NativeError> {
-    // SAFETY: [Category 8 — FFI boundary UB] native guarantees NUL termination
+    // SAFETY: native guarantees NUL termination
     // within each fixed output array on successful return.
     unsafe { std::ffi::CStr::from_ptr(value.as_ptr()) }
         .to_str()
@@ -209,7 +209,7 @@ fn text<const N: usize>(value: &[std::ffi::c_char; N]) -> Result<String, NativeE
 
 impl Drop for Keyring {
     fn drop(&mut self) {
-        // SAFETY: [Category 8 — FFI boundary UB] this owner frees its unique
+        // SAFETY: this owner frees its unique
         // native keyring exactly once after every borrowing context is dropped.
         unsafe { dnfast_keyring_free(self.raw.as_ptr()) }
     }

@@ -1,13 +1,5 @@
 # Public QEMU matrix harness
 
-For the current x86_64 handoff, begin with
-the complete coordinator-supplied out-of-band bootstrap.  It performs sections
-0 and 1, then directs the operator to the authenticated extracted
-[`START_HERE_X86.md`](../START_HERE_X86.md) for sections 2 through 5 in the
-same Bash shell.  The snippets below explain the harness contract; they are not
-a substitute for the current operator runbook, its clean environment, trusted
-input checks, evidence capture, or return procedure.
-
 `tools/public-qemu-matrix.sh` is the native public-flow harness boundary. It
 uses the installed `/usr/bin/dnfast` CLI. It packages the fixed executor at
 `/usr/libexec/dnfast-executor` but never invokes that binary directly, nor an
@@ -86,11 +78,9 @@ export MATRIX_BUILD_PACKAGES='gcc-... libsolv-devel-... rpm-devel-... nettle-dev
 ```
 
 Obtain the three manifests through an independent trusted channel outside the
-transferred USB and extracted run tree.  Preflight byte-compares them with
-canonical observations of the host tools, guest assets, and every locked-RPM
-repository file.  Use the exact manifest construction order documented in
-`START_HERE_X86.md`; a checksum generated beside an untrusted asset does not
-authenticate that asset.
+extracted run tree. Preflight byte-compares them with canonical observations of
+the host tools, guest assets, and every locked-RPM repository file; a checksum
+generated beside an untrusted asset does not authenticate that asset.
 
 Do not treat the existing x86 solver pool probe as an x86_64 transaction
 matrix. Do not use a software-emulated fallback. The harness owns only its

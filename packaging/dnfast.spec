@@ -84,7 +84,7 @@ install -Dpm0644 packaging/dnfastd.service %{buildroot}%{_unitdir}/dnfastd.servi
 
 %files
 %license LICENSE
-%doc README.md IMPORT_PROVENANCE.md docs/architecture.md docs/safety.md
+%doc README.md docs/architecture.md docs/safety.md
 %{_bindir}/dnfast
 %{_libexecdir}/dnfast-executor
 %{_libexecdir}/dnfastd
