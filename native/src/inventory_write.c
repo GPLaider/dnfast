@@ -5,14 +5,18 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef DNFAST_TEST_FIXTURES
 #include <stdatomic.h>
+#endif
 
 #ifdef DNFAST_NATIVE_REAL
 #include <rpm/rpmdb.h>
 #endif
 
+#ifdef DNFAST_TEST_FIXTURES
 static _Atomic uint64_t global_test_count;
 static _Atomic uint64_t global_real_count;
+#endif
 
 dnfast_status dnfast_inventory_write_begin(dnfast_context *context,
                                            dnfast_keyring *keyring,
@@ -195,12 +199,16 @@ dnfast_status dnfast_inventory_test_run(dnfast_context *context,
     (void)rpmtsSetFlags(context->inventory_write_ts, previous | RPMTRANS_FLAG_TEST);
     context->inventory_rpm_run_count++;
     context->inventory_test_count++;
+#ifdef DNFAST_TEST_FIXTURES
     (void)atomic_fetch_add(&global_test_count, UINT64_C(1));
+#endif
     *rpm_result = rpmtsRun(context->inventory_write_ts, NULL, 0);
+#ifdef DNFAST_TEST_FIXTURES
     if (context->inventory_fail_next_test != 0) {
         context->inventory_fail_next_test = 0;
         *rpm_result = -99;
     }
+#endif
     (void)rpmtsSetFlags(context->inventory_write_ts, previous);
     return DNFAST_STATUS_OK;
 #else
@@ -221,7 +229,9 @@ dnfast_status dnfast_inventory_run(dnfast_context *context,
                                 "rpm", "rpmtsRun", "write context is not active");
     context->inventory_rpm_run_count++;
     context->inventory_real_count++;
+#ifdef DNFAST_TEST_FIXTURES
     (void)atomic_fetch_add(&global_real_count, UINT64_C(1));
+#endif
     *rpm_result = rpmtsRun(context->inventory_write_ts, NULL, 0);
     return DNFAST_STATUS_OK;
 #else
@@ -238,6 +248,7 @@ uint64_t dnfast_inventory_real_count(const dnfast_context *context) {
     return context == NULL ? 0 : context->inventory_real_count;
 }
 
+#ifdef DNFAST_TEST_FIXTURES
 void dnfast_inventory_fixture_fail_next_test(dnfast_context *context) {
     if (context != NULL) context->inventory_fail_next_test = 1;
 }
@@ -254,6 +265,7 @@ uint64_t dnfast_inventory_fixture_global_test_count(void) {
 uint64_t dnfast_inventory_fixture_global_real_count(void) {
     return atomic_load(&global_real_count);
 }
+#endif
 
 uint64_t dnfast_inventory_keyring_sequence(const dnfast_context *context) {
     return context == NULL ? 0 : context->inventory_keyring_sequence;

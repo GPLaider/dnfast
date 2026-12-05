@@ -17,7 +17,7 @@ hex = "0.4"
 sha2 = "0.10"
 
 [features]
-test-fixtures = []
+test-fixtures = ["dnfast-native-sys/test-fixtures"]
 
 [[example]]
 name = "inventory_gate"

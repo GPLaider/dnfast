@@ -74,7 +74,9 @@ struct dnfast_context {
     uint64_t inventory_real_count;
     uint64_t inventory_keyring_sequence;
     uint64_t inventory_rpmdb_sequence;
+#ifdef DNFAST_TEST_FIXTURES
     int inventory_fail_next_test;
+#endif
 #ifdef DNFAST_NATIVE_REAL
     dnfast_transaction_item **transaction_items;
     size_t transaction_item_count;
@@ -84,7 +86,9 @@ struct dnfast_context {
     dnfast_transaction_phase transaction_phase;
     rpmKeyring transaction_keyring;
     dnfast_keyring *transaction_identity_keyring;
+#ifdef DNFAST_TEST_FIXTURES
     uint8_t transaction_fail_callback;
+#endif
     uint8_t transaction_callback_failed;
 #endif
 };
@@ -142,7 +146,9 @@ dnfast_status dnfast_inventory_collect_selected(dnfast_context *context, rpmts t
 void dnfast_transaction_clear(dnfast_context *context);
 int dnfast_transaction_reverify(dnfast_context *context,
                                 dnfast_transaction_item *item);
+#ifdef DNFAST_TEST_FIXTURES
 FD_t dnfast_transaction_truncated_duplicate(const dnfast_transaction_item *item);
+#endif
 #endif
 dnfast_status dnfast_metadata_open(const dnfast_repo_input *input,
                                    FILE *streams[3], struct stat identity[3],

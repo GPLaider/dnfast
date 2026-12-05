@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 
-#ifdef DNFAST_NATIVE_REAL
+#if defined(DNFAST_NATIVE_REAL) && defined(DNFAST_TEST_FIXTURES)
 FD_t dnfast_transaction_truncated_duplicate(const dnfast_transaction_item *item) {
     char path[] = "/tmp/dnfast-payload-fault.XXXXXX";
     int raw = mkstemp(path);

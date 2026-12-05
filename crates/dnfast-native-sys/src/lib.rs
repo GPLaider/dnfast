@@ -12,10 +12,9 @@ pub use executor_fd::{
     take_inherited_compact_fd, take_inherited_plan_fd,
 };
 mod inventory;
-pub use inventory::{
-    Inventory, InventoryPackage, InventoryRead, fixture_inventory_counts,
-    fixture_reset_inventory_counts,
-};
+pub use inventory::{Inventory, InventoryPackage, InventoryRead};
+#[cfg(feature = "test-fixtures")]
+pub use inventory::{fixture_inventory_counts, fixture_reset_inventory_counts};
 mod keyring;
 pub use keyring::{Keyring, VerifiedPackage};
 mod transaction;

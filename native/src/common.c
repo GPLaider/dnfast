@@ -124,6 +124,7 @@ void dnfast_error_free(dnfast_error *error) {
     memset(error, 0, sizeof(*error));
 }
 
+#if !defined(DNFAST_NATIVE_REAL) || defined(DNFAST_TEST_FIXTURES)
 static const char *dnfast_soname(size_t index) {
     static const char *const defaults[] = {
         "libsolv.so.1", "libsolvext.so.1", "librpm.so.10", "librpmio.so.10"
@@ -134,7 +135,9 @@ static const char *dnfast_soname(size_t index) {
     const char *override = getenv(variables[index]);
     return override == NULL || override[0] == '\0' ? defaults[index] : override;
 }
+#endif
 
+#if defined(DNFAST_NATIVE_REAL) && defined(DNFAST_TEST_FIXTURES)
 static int dnfast_has_library_override(void) {
     static const char *const variables[] = {
         "DNFAST_LIBSOLV", "DNFAST_LIBSOLVEXT", "DNFAST_LIBRPM", "DNFAST_LIBRPMIO"
@@ -147,6 +150,7 @@ static int dnfast_has_library_override(void) {
     }
     return 0;
 }
+#endif
 
 dnfast_status dnfast_load_libraries(dnfast_library libraries[4],
                                     dnfast_error *error) {
@@ -162,13 +166,16 @@ dnfast_status dnfast_load_libraries(dnfast_library libraries[4],
             error, DNFAST_STATUS_UNSUPPORTED_ABI, "rpm", "RPMVERSION",
             "runtime librpm version is unavailable");
     }
-    /* When built with DNFAST_NATIVE_REAL, libsolv/libsolvext/librpm/librpmio
-     * are directly ELF-linked. Avoid redundant dlopen/dlsym/dlclose on every
-     * context open unless an explicit probe override variable is configured. */
+#ifdef DNFAST_TEST_FIXTURES
     if (!dnfast_has_library_override()) {
         return DNFAST_STATUS_OK;
     }
+#else
+    (void)libraries;
+    return DNFAST_STATUS_OK;
 #endif
+#endif
+#if !defined(DNFAST_NATIVE_REAL) || defined(DNFAST_TEST_FIXTURES)
     static const char *const components[] = {"solv", "solvext", "rpm", "rpmio"};
     static const dnfast_requirement requirements[] = {
         {0, "pool_create"}, {0, "pool_free"},
@@ -260,6 +267,7 @@ dnfast_status dnfast_load_libraries(dnfast_library libraries[4],
         }
     }
     return DNFAST_STATUS_OK;
+#endif
 }
 
 void dnfast_unload_libraries(dnfast_library libraries[4]) {
