@@ -69,33 +69,40 @@ fn main() {
         append_unique(&mut real_link_libraries, rpm.libs);
         append_unique(&mut real_link_libraries, modulemd.libs);
     }
+    let test_fixtures = std::env::var_os("CARGO_FEATURE_TEST_FIXTURES").is_some();
+    if test_fixtures {
+        build.define("DNFAST_TEST_FIXTURES", None);
+    }
+    let mut c_files = vec![
+        "../../native/src/common.c",
+        "../../native/src/solver.c",
+        "../../native/src/solver_cache.c",
+        "../../native/src/solver_state.c",
+        "../../native/src/decisions.c",
+        "../../native/src/actions.c",
+        "../../native/src/installed.c",
+        "../../native/src/inventory.c",
+        "../../native/src/inventory_write.c",
+        "../../native/src/transaction.c",
+        "../../native/src/transaction_run.c",
+        "../../native/src/transaction_result.c",
+        "../../native/src/keyring.c",
+        "../../native/src/keyring_identity.c",
+        "../../native/src/rpm_signature.c",
+        "../../native/src/rpm_payload.c",
+        "../../native/src/limits.c",
+        "../../native/src/metadata_io.c",
+        "../../native/src/modulemd.c",
+        "../../native/src/rpm.c",
+        "../../native/src/callbacks.c",
+        "../../native/src/authority.c",
+        "../../native/src/executor_fd.c",
+    ];
+    if test_fixtures {
+        c_files.push("../../native/src/transaction_payload_fault.c");
+    }
     build
-        .files([
-            "../../native/src/common.c",
-            "../../native/src/solver.c",
-            "../../native/src/solver_cache.c",
-            "../../native/src/solver_state.c",
-            "../../native/src/decisions.c",
-            "../../native/src/actions.c",
-            "../../native/src/installed.c",
-            "../../native/src/inventory.c",
-            "../../native/src/inventory_write.c",
-            "../../native/src/transaction.c",
-            "../../native/src/transaction_run.c",
-            "../../native/src/transaction_result.c",
-            "../../native/src/transaction_payload_fault.c",
-            "../../native/src/keyring.c",
-            "../../native/src/keyring_identity.c",
-            "../../native/src/rpm_signature.c",
-            "../../native/src/rpm_payload.c",
-            "../../native/src/limits.c",
-            "../../native/src/metadata_io.c",
-            "../../native/src/modulemd.c",
-            "../../native/src/rpm.c",
-            "../../native/src/callbacks.c",
-            "../../native/src/authority.c",
-            "../../native/src/executor_fd.c",
-        ])
+        .files(c_files)
         .flag("-std=c17")
         .flag("-Wno-unused-parameter")
         .warnings_into_errors(true)

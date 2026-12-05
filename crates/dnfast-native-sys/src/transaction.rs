@@ -108,6 +108,7 @@ unsafe extern "C" {
     fn dnfast_transaction_problem(context: *const RawContext, index: usize) -> *const c_char;
     fn dnfast_transaction_get_counts(context: *const RawContext) -> RawCounts;
     fn dnfast_transaction_get_phase(context: *const RawContext) -> i32;
+    #[cfg(feature = "test-fixtures")]
     fn dnfast_transaction_fixture_fail_callback(context: *mut RawContext, point: u8);
 }
 
@@ -260,6 +261,7 @@ impl Context {
         }
     }
 
+    #[cfg(feature = "test-fixtures")]
     pub fn fixture_fail_transaction_callback(&mut self, point: u8) {
         // SAFETY: [Category 8 — FFI boundary UB] fixture mutation uses a live,
         // uniquely borrowed context before a synchronous transaction call.

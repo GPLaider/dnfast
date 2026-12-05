@@ -93,6 +93,7 @@ static void *notify(const void *header, rpmCallbackType what, rpm_loff_t amount,
             context->transaction_counts.open_failed++;
             context->transaction_callback_failed = 1; return NULL;
         }
+#ifdef DNFAST_TEST_FIXTURES
         if (context->transaction_fail_callback == 1) {
             close(item->retained_fd);
             item->retained_fd = -1;
@@ -100,14 +101,19 @@ static void *notify(const void *header, rpmCallbackType what, rpm_loff_t amount,
             context->transaction_counts.open_failed++;
             context->transaction_callback_failed = 1; return NULL;
         }
+#endif
         struct stat value;
         if (fstat(item->retained_fd, &value) != 0 || value.st_dev != item->device ||
             value.st_ino != item->inode) return NULL;
+#ifdef DNFAST_TEST_FIXTURES
         item->active_fd = context->transaction_fail_callback == 7
             ? dnfast_transaction_truncated_duplicate(item) : fdDup(item->retained_fd);
         if (context->transaction_fail_callback == 2 && item->active_fd != NULL) {
             close(Fileno(item->active_fd));
         }
+#else
+        item->active_fd = fdDup(item->retained_fd);
+#endif
         if (item->active_fd == NULL) {
             context->transaction_counts.open_failed++;
             context->transaction_callback_failed = 1; return NULL;
@@ -126,8 +132,10 @@ static void *notify(const void *header, rpmCallbackType what, rpm_loff_t amount,
     }
     if (what == RPMCALLBACK_INST_CLOSE_FILE && item != NULL && item->active_fd != NULL) {
         context->transaction_counts.close_attempted++;
+#ifdef DNFAST_TEST_FIXTURES
         if (context->transaction_fail_callback == 3)
             close(Fileno(item->active_fd));
+#endif
         int close_result = Fclose(item->active_fd);
         item->active_fd = NULL;
         if (close_result == 0)
@@ -231,9 +239,16 @@ static int attempt(dnfast_context *context, int test, int run, int32_t *result) 
         failed = item->erase ? add_erase(ts, item) :
             (dnfast_transaction_reverify(context, item) != 0 || add_install(ts, item));
     }
-    stage = 4; if (!failed) failed = context->transaction_fail_callback == 4 ||
+    stage = 4; if (!failed) failed =
+#ifdef DNFAST_TEST_FIXTURES
+        context->transaction_fail_callback == 4 ||
+#endif
         rpmtsCheck(ts) != 0 || collect_problems(context, ts, filters) != 0;
-    stage = 5; if (!failed) failed = context->transaction_fail_callback == 5 || rpmtsOrder(ts) != 0;
+    stage = 5; if (!failed) failed =
+#ifdef DNFAST_TEST_FIXTURES
+        context->transaction_fail_callback == 5 ||
+#endif
+        rpmtsOrder(ts) != 0;
     if (!failed && run) {
         if (!test) {
             if (context->callbacks.transaction_start == NULL ||

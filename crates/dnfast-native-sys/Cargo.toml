@@ -6,6 +6,13 @@ license.workspace = true
 rust-version.workspace = true
 links = "dnfast_native"
 
+[features]
+test-fixtures = []
+
+[[example]]
+name = "transaction_probe"
+required-features = ["test-fixtures"]
+
 [dependencies]
 sha2 = "0.10"
 

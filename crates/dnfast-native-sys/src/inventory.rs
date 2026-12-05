@@ -75,9 +75,13 @@ unsafe extern "C" {
     ) -> i32;
     fn dnfast_inventory_keyring_sequence(context: *const RawContext) -> u64;
     fn dnfast_inventory_rpmdb_sequence(context: *const RawContext) -> u64;
+    #[cfg(feature = "test-fixtures")]
     fn dnfast_inventory_fixture_fail_next_test(context: *mut RawContext);
+    #[cfg(feature = "test-fixtures")]
     fn dnfast_inventory_fixture_reset_global_counts();
+    #[cfg(feature = "test-fixtures")]
     fn dnfast_inventory_fixture_global_test_count() -> u64;
+    #[cfg(feature = "test-fixtures")]
     fn dnfast_inventory_fixture_global_real_count() -> u64;
 }
 
@@ -327,6 +331,7 @@ impl Context {
         }
     }
 
+    #[cfg(feature = "test-fixtures")]
     pub fn fixture_fail_next_test(&mut self) {
         // SAFETY: [Category 8 — FFI boundary UB] fixture flag mutation on the
         // unique live context occurs before any concurrent native call.
@@ -408,11 +413,13 @@ unsafe fn copy_string(pointer: *const c_char) -> Result<String, NativeError> {
         })
 }
 
+#[cfg(feature = "test-fixtures")]
 pub(crate) unsafe fn fixture_reset_global_counts() {
     // SAFETY: caller restricts this fixture-only global operation to serialized QA.
     unsafe { dnfast_inventory_fixture_reset_global_counts() }
 }
 
+#[cfg(feature = "test-fixtures")]
 pub(crate) unsafe fn fixture_global_counts() -> (u64, u64) {
     // SAFETY: atomic getters require no caller-provided memory.
     unsafe {
@@ -423,11 +430,13 @@ pub(crate) unsafe fn fixture_global_counts() -> (u64, u64) {
     }
 }
 
+#[cfg(feature = "test-fixtures")]
 pub fn fixture_reset_inventory_counts() {
     // SAFETY: [Category 8 — FFI boundary UB] atomic native fixture reset has no pointers.
     unsafe { fixture_reset_global_counts() }
 }
 
+#[cfg(feature = "test-fixtures")]
 pub fn fixture_inventory_counts() -> (u64, u64) {
     // SAFETY: [Category 8 — FFI boundary UB] atomic native fixture getters have no pointers.
     unsafe { fixture_global_counts() }
