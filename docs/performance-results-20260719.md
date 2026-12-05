@@ -1,4 +1,9 @@
-# Fedora 44 x86_64 performance verification (2026-07-19)
+# Fedora 44 x86_64 preliminary performance measurements (2026-07-19)
+
+> [!NOTE]
+> These results are **preliminary single-host measurements** (`n=5` derived-cold trials and `n=9`
+> process-cold trials). They do not yet satisfy the full `BENCH_REPETITIONS=15` isolated KVM
+> protocol specified in [`BENCHMARK_X86_PROTOCOL.md`](../BENCHMARK_X86_PROTOCOL.md).
 
 ## Supported conclusion
 

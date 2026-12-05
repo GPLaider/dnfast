@@ -716,3 +716,94 @@ fn rejects_metalink_namespace_declaration_not_bound_to_root() {
         Err(RefreshError::Metalink(_))
     ));
 }
+
+fn timestamped_metadata_fixture(revision: u64, timestamp: u64) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+    let (repomd, primary, filelists) = metadata_fixture();
+    let xml = String::from_utf8(repomd).expect("repomd UTF-8");
+    let xml = xml
+        .replacen(
+            r#"<data type="primary">"#,
+            &format!(
+                r#"<revision>{revision}</revision><data type="primary"><timestamp>{timestamp}</timestamp>"#
+            ),
+            1,
+        )
+        .replacen(
+            r#"<data type="filelists">"#,
+            &format!(r#"<data type="filelists"><timestamp>{timestamp}</timestamp>"#),
+            1,
+        );
+    (xml.into_bytes(), primary, filelists)
+}
+
+#[test]
+fn rejects_repomd_timestamp_rollback_and_stripped_timestamps_but_accepts_forward_progress() {
+    let directory = tempfile::tempdir().unwrap();
+    let cache = Cache::new(directory.path());
+    let base = "https://monotonic.example/fedora";
+
+    let (repomd_v2, primary, filelists) = timestamped_metadata_fixture(200, 1_780_000_200);
+    let initial = Refresher::new(
+        FakeTransport::new([
+            (format!("{base}/repodata/repomd.xml"), repomd_v2.clone()),
+            (format!("{base}/repodata/primary.xml.zst"), primary.clone()),
+            (
+                format!("{base}/repodata/filelists.xml.zst"),
+                filelists.clone(),
+            ),
+        ]),
+        &cache,
+    )
+    .refresh("fedora", Source::BaseUrl(base.into()))
+    .expect("initial timestamped refresh");
+
+    // Older timestamp must fail closed without downloading payloads or moving current pointer.
+    let (repomd_v1, _, _) = timestamped_metadata_fixture(100, 1_780_000_100);
+    let rollback = Refresher::new(
+        FakeTransport::new([(format!("{base}/repodata/repomd.xml"), repomd_v1)]),
+        &cache,
+    )
+    .refresh("fedora", Source::BaseUrl(base.into()));
+    assert!(
+        matches!(rollback, Err(RefreshError::Metadata(message)) if message.contains("Rollback"))
+    );
+    assert_eq!(
+        cache
+            .open_current_verified_complete_generation("fedora")
+            .unwrap()
+            .digest(),
+        initial.digest
+    );
+
+    // Stripping <timestamp> from a previously timestamped repository must also fail closed.
+    let (repomd_unsigned_ts, _, _) = metadata_fixture();
+    let stripped = Refresher::new(
+        FakeTransport::new([(format!("{base}/repodata/repomd.xml"), repomd_unsigned_ts)]),
+        &cache,
+    )
+    .refresh("fedora", Source::BaseUrl(base.into()));
+    assert!(
+        matches!(stripped, Err(RefreshError::Metadata(message)) if message.contains("Rollback"))
+    );
+
+    // Monotonic forward timestamp must succeed and advance the current generation.
+    let (repomd_v3, primary3, filelists3) = timestamped_metadata_fixture(300, 1_780_000_300);
+    let advanced = Refresher::new(
+        FakeTransport::new([
+            (format!("{base}/repodata/repomd.xml"), repomd_v3.clone()),
+            (format!("{base}/repodata/primary.xml.zst"), primary3),
+            (format!("{base}/repodata/filelists.xml.zst"), filelists3),
+        ]),
+        &cache,
+    )
+    .refresh("fedora", Source::BaseUrl(base.into()))
+    .expect("forward timestamp refresh");
+    assert_eq!(advanced.digest, hex::encode(Sha256::digest(&repomd_v3)));
+    assert_eq!(
+        cache
+            .open_current_verified_complete_generation("fedora")
+            .unwrap()
+            .digest(),
+        advanced.digest
+    );
+}

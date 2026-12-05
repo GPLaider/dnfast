@@ -28,6 +28,22 @@ pub struct AuxiliaryRecord {
     pub size: u64,
 }
 
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct RepomdFreshness {
+    pub revision: Option<String>,
+    pub primary_timestamp: Option<u64>,
+    pub filelists_timestamp: Option<u64>,
+    pub max_timestamp: Option<u64>,
+}
+
+impl RepomdFreshness {
+    pub fn effective_timestamp(&self) -> Option<u64> {
+        self.max_timestamp
+            .or(self.primary_timestamp)
+            .or(self.filelists_timestamp)
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RepomdRecords {
     pub primary: MetadataRecord,
@@ -35,6 +51,58 @@ pub struct RepomdRecords {
     pub group: Option<AuxiliaryRecord>,
     pub modules: Option<AuxiliaryRecord>,
     pub updateinfo: Option<AuxiliaryRecord>,
+    pub freshness: RepomdFreshness,
+}
+
+pub fn verify_repomd_monotonicity(
+    previous: &RepomdFreshness,
+    candidate: &RepomdFreshness,
+) -> Result<(), MetadataError> {
+    if let Some(prev_ts) = previous.effective_timestamp() {
+        match candidate.effective_timestamp() {
+            Some(cand_ts) if cand_ts < prev_ts => {
+                return Err(MetadataError::Rollback {
+                    previous_timestamp: prev_ts,
+                    candidate_timestamp: cand_ts,
+                });
+            }
+            None => {
+                return Err(MetadataError::Rollback {
+                    previous_timestamp: prev_ts,
+                    candidate_timestamp: 0,
+                });
+            }
+            Some(_) => {}
+        }
+    }
+    if let (Some(prev_rev), Some(cand_rev)) =
+        (previous.revision.as_deref(), candidate.revision.as_deref())
+        && let (Ok(prev_num), Ok(cand_num)) = (prev_rev.parse::<u64>(), cand_rev.parse::<u64>())
+        && cand_num < prev_num
+    {
+        return Err(MetadataError::Rollback {
+            previous_timestamp: prev_num,
+            candidate_timestamp: cand_num,
+        });
+    }
+    Ok(())
+}
+
+pub fn verify_repomd_not_stale(
+    freshness: &RepomdFreshness,
+    now_unix: u64,
+    max_age_seconds: u64,
+) -> Result<(), MetadataError> {
+    if let Some(timestamp) = freshness.effective_timestamp()
+        && now_unix.saturating_sub(timestamp) > max_age_seconds
+    {
+        return Err(MetadataError::StaleMetadata {
+            timestamp,
+            now_unix,
+            max_age_seconds,
+        });
+    }
+    Ok(())
 }
 
 pub fn parse_repomd(input: &[u8]) -> Result<PrimaryRecord, MetadataError> {
@@ -54,6 +122,12 @@ pub fn parse_repomd_records(input: &[u8]) -> Result<RepomdRecords, MetadataError
         group: parsed.group,
         modules: parsed.modules,
         updateinfo: parsed.updateinfo,
+        freshness: RepomdFreshness {
+            revision: parsed.revision,
+            primary_timestamp: parsed.primary_timestamp,
+            filelists_timestamp: parsed.filelists_timestamp,
+            max_timestamp: parsed.max_timestamp,
+        },
     })
 }
 
@@ -64,6 +138,11 @@ struct Document {
     group: Option<AuxiliaryRecord>,
     modules: Option<AuxiliaryRecord>,
     updateinfo: Option<AuxiliaryRecord>,
+    revision: Option<String>,
+    in_revision: bool,
+    primary_timestamp: Option<u64>,
+    filelists_timestamp: Option<u64>,
+    max_timestamp: Option<u64>,
     root_seen: bool,
     root_closed: bool,
     declaration_seen: bool,
@@ -78,6 +157,7 @@ struct Builder {
     size: Option<u64>,
     open_checksum: Option<String>,
     open_size: Option<u64>,
+    timestamp: Option<u64>,
 }
 
 fn parse_document(input: &[u8], require_filelists: bool) -> Result<Document, MetadataError> {
@@ -110,7 +190,7 @@ fn parse_document(input: &[u8], require_filelists: bool) -> Result<Document, Met
             }
             Ok((namespace, Event::Start(event))) => {
                 let valid = resolved_is_valid(&namespace);
-                start(&reader, &event, &document, &mut current)?;
+                start(&reader, &event, &mut document, &mut current)?;
                 if !valid {
                     return Err(MetadataError::Xml(
                         "unexpected repomd resolved namespace".into(),
@@ -130,6 +210,9 @@ fn parse_document(input: &[u8], require_filelists: bool) -> Result<Document, Met
                 }
             }
             Ok((_, Event::Text(event))) if current.kind.is_some() => text(&event, &mut current)?,
+            Ok((_, Event::Text(event))) if document.in_revision => {
+                revision_text(&event, &mut document)?;
+            }
             Ok((_, Event::Text(event)))
                 if !decode_text(&event)?.trim().is_empty()
                     && (!document.root_seen || document.root_closed) =>
@@ -141,6 +224,9 @@ fn parse_document(input: &[u8], require_filelists: bool) -> Result<Document, Met
                 std::mem::take(&mut current),
                 require_filelists,
             )?,
+            Ok((_, Event::End(event))) if event.name().as_ref() == b"revision" => {
+                document.in_revision = false;
+            }
             Ok((_, Event::End(event))) if event.name().as_ref() == b"repomd" => {
                 document.root_closed = true
             }
@@ -180,12 +266,17 @@ fn parse_document(input: &[u8], require_filelists: bool) -> Result<Document, Met
 fn start(
     reader: &NsReader<&[u8]>,
     event: &quick_xml::events::BytesStart<'_>,
-    document: &Document,
+    document: &mut Document,
     builder: &mut Builder,
 ) -> Result<(), MetadataError> {
     namespace(reader, event, document)?;
     if event.name().as_ref() == b"data" {
         builder.kind = attribute(reader, event, b"type")?;
+    } else if builder.kind.is_none() && event.name().as_ref() == b"revision" {
+        if document.revision.is_some() || document.in_revision {
+            return Err(MetadataError::DuplicateRecord("revision".into()));
+        }
+        document.in_revision = true;
     } else if builder.kind.is_some() {
         match event.name().as_ref() {
             b"checksum" | b"open-checksum" => {
@@ -195,7 +286,9 @@ fn start(
                 }
                 builder.field = Some(event.name().as_ref().to_vec());
             }
-            b"size" | b"open-size" => builder.field = Some(event.name().as_ref().to_vec()),
+            b"size" | b"open-size" | b"timestamp" => {
+                builder.field = Some(event.name().as_ref().to_vec());
+            }
             _ => {}
         }
     }
@@ -236,6 +329,24 @@ fn namespace(
     Ok(())
 }
 
+fn revision_text(
+    event: &quick_xml::events::BytesText<'_>,
+    document: &mut Document,
+) -> Result<(), MetadataError> {
+    let value = decode_text(event)?;
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return Ok(());
+    }
+    if trimmed.len() > 256 || trimmed.chars().any(char::is_control) {
+        return Err(MetadataError::Xml("invalid repomd revision".into()));
+    }
+    if document.revision.replace(trimmed.to_owned()).is_some() {
+        return Err(MetadataError::DuplicateRecord("revision".into()));
+    }
+    Ok(())
+}
+
 fn text(
     event: &quick_xml::events::BytesText<'_>,
     builder: &mut Builder,
@@ -246,9 +357,21 @@ fn text(
         Some(b"open-checksum") => builder.open_checksum = Some(value),
         Some(b"size") => builder.size = Some(parse_number(&value)?),
         Some(b"open-size") => builder.open_size = Some(parse_number(&value)?),
+        Some(b"timestamp") => {
+            let timestamp = parse_number(&value)?;
+            if builder.timestamp.replace(timestamp).is_some() {
+                return Err(MetadataError::DuplicateRecord("timestamp".into()));
+            }
+        }
         _ => {}
     }
     Ok(())
+}
+
+fn note_timestamp(slot: &mut Option<u64>, timestamp: Option<u64>) {
+    if let Some(ts) = timestamp {
+        *slot = Some(slot.map_or(ts, |existing| existing.max(ts)));
+    }
 }
 
 fn finish_record(
@@ -259,6 +382,7 @@ fn finish_record(
     let Some(kind) = builder.kind.clone() else {
         return Ok(());
     };
+    let timestamp = builder.timestamp;
     if kind == "filelists" && !collect_filelists {
         return Ok(());
     }
@@ -276,6 +400,7 @@ fn finish_record(
         if slot.replace(record).is_some() {
             return Err(MetadataError::DuplicateRecord(kind));
         }
+        note_timestamp(&mut document.max_timestamp, timestamp);
         return Ok(());
     }
     let limits = match kind.as_str() {
@@ -288,13 +413,16 @@ fn finish_record(
     };
     let record = build(builder, compressed_limit, open_limit)?;
     let slot = if kind == "primary" {
+        document.primary_timestamp = timestamp;
         &mut document.primary
     } else {
+        document.filelists_timestamp = timestamp;
         &mut document.filelists
     };
     if slot.replace(record).is_some() {
         return Err(MetadataError::DuplicateRecord(kind));
     }
+    note_timestamp(&mut document.max_timestamp, timestamp);
     Ok(())
 }
 
@@ -457,5 +585,107 @@ mod tests {
         );
         let updateinfo = record("updateinfo", 'f', "repodata/updateinfo.xml.zst", 60, false);
         assert!(parse_repomd_records(&document(&format!("{updateinfo}{updateinfo}"))).is_err());
+    }
+
+    #[test]
+    fn parses_revision_and_timestamps_and_enforces_monotonicity_and_staleness() {
+        let xml = format!(
+            "<repomd xmlns=\"http://linux.duke.edu/metadata/repo\">\
+             <revision>1704067200</revision>\
+             <data type=\"primary\"><checksum type=\"sha256\">{}</checksum>\
+             <open-checksum type=\"sha256\">{}</open-checksum>\
+             <location href=\"repodata/primary.xml.zst\"/>\
+             <timestamp>1783868691</timestamp><size>10</size><open-size>20</open-size></data>\
+             <data type=\"filelists\"><checksum type=\"sha256\">{}</checksum>\
+             <open-checksum type=\"sha256\">{}</open-checksum>\
+             <location href=\"repodata/filelists.xml.zst\"/>\
+             <timestamp>1783868700</timestamp><size>15</size><open-size>30</open-size></data>\
+             </repomd>",
+            "a".repeat(64),
+            "a".repeat(64),
+            "b".repeat(64),
+            "b".repeat(64),
+        );
+        let parsed = parse_repomd_records(xml.as_bytes()).expect("timestamped repomd");
+        assert_eq!(parsed.freshness.revision.as_deref(), Some("1704067200"));
+        assert_eq!(parsed.freshness.primary_timestamp, Some(1783868691));
+        assert_eq!(parsed.freshness.filelists_timestamp, Some(1783868700));
+        assert_eq!(parsed.freshness.effective_timestamp(), Some(1783868700));
+
+        let equal = parsed.freshness.clone();
+        assert!(verify_repomd_monotonicity(&parsed.freshness, &equal).is_ok());
+
+        let newer = RepomdFreshness {
+            revision: Some("1704067300".into()),
+            primary_timestamp: Some(1783868800),
+            filelists_timestamp: Some(1783868800),
+            max_timestamp: Some(1783868800),
+        };
+        assert!(verify_repomd_monotonicity(&parsed.freshness, &newer).is_ok());
+
+        let rolled_back = RepomdFreshness {
+            revision: Some("1704067200".into()),
+            primary_timestamp: Some(1783868600),
+            filelists_timestamp: Some(1783868600),
+            max_timestamp: Some(1783868600),
+        };
+        assert_eq!(
+            verify_repomd_monotonicity(&parsed.freshness, &rolled_back),
+            Err(MetadataError::Rollback {
+                previous_timestamp: 1783868700,
+                candidate_timestamp: 1783868600,
+            })
+        );
+
+        let stripped = RepomdFreshness::default();
+        assert_eq!(
+            verify_repomd_monotonicity(&parsed.freshness, &stripped),
+            Err(MetadataError::Rollback {
+                previous_timestamp: 1783868700,
+                candidate_timestamp: 0,
+            })
+        );
+
+        let revision_downgrade = RepomdFreshness {
+            revision: Some("1704067100".into()),
+            primary_timestamp: Some(1783868700),
+            filelists_timestamp: Some(1783868700),
+            max_timestamp: Some(1783868700),
+        };
+        assert_eq!(
+            verify_repomd_monotonicity(&parsed.freshness, &revision_downgrade),
+            Err(MetadataError::Rollback {
+                previous_timestamp: 1704067200,
+                candidate_timestamp: 1704067100,
+            })
+        );
+
+        assert!(verify_repomd_not_stale(&parsed.freshness, 1783869000, 600).is_ok());
+        assert_eq!(
+            verify_repomd_not_stale(&parsed.freshness, 1783870000, 600),
+            Err(MetadataError::StaleMetadata {
+                timestamp: 1783868700,
+                now_unix: 1783870000,
+                max_age_seconds: 600,
+            })
+        );
+
+        let dup_rev = xml.replace(
+            "<revision>1704067200</revision>",
+            "<revision>1</revision><revision>2</revision>",
+        );
+        assert_eq!(
+            parse_repomd_records(dup_rev.as_bytes()),
+            Err(MetadataError::DuplicateRecord("revision".into()))
+        );
+
+        let bad_ts = xml.replace(
+            "<timestamp>1783868691</timestamp>",
+            "<timestamp>bad</timestamp>",
+        );
+        assert_eq!(
+            parse_repomd_records(bad_ts.as_bytes()),
+            Err(MetadataError::InvalidNumber("bad".into()))
+        );
     }
 }

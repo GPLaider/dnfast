@@ -22,6 +22,15 @@ pub enum MetadataError {
         maximum: u64,
         actual: u64,
     },
+    Rollback {
+        previous_timestamp: u64,
+        candidate_timestamp: u64,
+    },
+    StaleMetadata {
+        timestamp: u64,
+        now_unix: u64,
+        max_age_seconds: u64,
+    },
 }
 
 impl fmt::Display for MetadataError {
