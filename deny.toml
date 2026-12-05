@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# License policy for dnfast (GPL-2.0-or-later).
+# Explicitly excludes legacy OpenSSL-licensed crates (such as `ring`) that
+# conflict with the GNU General Public License; TLS uses system OpenSSL 3
+# (Apache-2.0, compatible with GPL-2.0-or-later under GPLv3) via `native-tls`.
+
+[graph]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.8
+unused-allowed-license = "warn"
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CDLA-Permissive-2.0",
+    "GPL-2.0-only",
+    "GPL-2.0-or-later",
+    "GPL-3.0-only",
+    "ISC",
+    "LGPL-2.0-or-later",
+    "LGPL-3.0-only",
+    "MIT",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+    "bzip2-1.0.6",
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "allow"
+deny = [
+    { crate = "ring", reason = "Legacy OpenSSL license in ring conflicts with GPL-2.0-or-later" },
+    { crate = "aws-lc-rs", reason = "OpenSSL license component in aws-lc-rs conflicts with GPL-2.0-or-later" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

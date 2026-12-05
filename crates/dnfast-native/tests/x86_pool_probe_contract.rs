@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::{fs, path::Path, process::Command};
 
 use sha2::{Digest, Sha256};

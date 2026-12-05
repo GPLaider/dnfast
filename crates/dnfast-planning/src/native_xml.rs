@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use crate::{PlanningError, PlanningRepository, PlanningSnapshot};
 
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::{io::Read, time::Duration};
 
 use crate::{RefreshError, url_policy::validate_https_endpoint};
@@ -12,7 +13,7 @@ pub struct HttpTransport {
 
 impl HttpTransport {
     pub fn new() -> Self {
-        use ureq::tls::{RootCerts, TlsConfig};
+        use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
         let agent = ureq::Agent::config_builder()
             .https_only(true)
@@ -36,6 +37,7 @@ impl HttpTransport {
             .user_agent(concat!("dnfast/", env!("CARGO_PKG_VERSION")))
             .tls_config(
                 TlsConfig::builder()
+                    .provider(TlsProvider::NativeTls)
                     .root_certs(RootCerts::PlatformVerifier)
                     .build(),
             )

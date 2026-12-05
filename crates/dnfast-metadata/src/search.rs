@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use crate::Package;
 
 pub fn search<'a>(packages: &'a [Package], query: &str) -> Vec<&'a Package> {

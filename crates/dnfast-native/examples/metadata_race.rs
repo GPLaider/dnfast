@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use dnfast_core::Architecture;
 use dnfast_native::{NativeContext, NativeLimits, Repository};
 use std::cell::Cell;

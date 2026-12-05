@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use dnfast_cache::{
     ArtifactCache, ArtifactError, ArtifactResponse, ArtifactSpec, ArtifactTransport, Capacity,
     Digest, MAX_ARTIFACT_BYTES, MAX_CACHE_BYTES, MAX_TRANSACTION_ARTIFACTS, MAX_TRANSACTION_BYTES,

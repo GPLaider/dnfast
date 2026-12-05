@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use dnfast_core::{CanonicalDocument, InstalledInventory};
 use dnfast_native::NativeContext;
 use dnfast_planning::{PlanningRepository, PlanningSnapshot};

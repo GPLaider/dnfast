@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use crate::{
     RefreshError, RefreshOutcome, Source, Transport,
     metalink::{MAX_METALINK_BYTES, MAX_REPOMD_BYTES, parse_metalink},

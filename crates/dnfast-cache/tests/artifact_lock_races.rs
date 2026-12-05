@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::process::Command;
 
 use dnfast_cache::{ArtifactCache, ArtifactError, ArtifactSpec, Digest, TransactionRequest};

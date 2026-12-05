@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use crate::{RefreshError, metalink::MAX_METALINK_BYTES, url_policy::validate_https};
 
 pub(crate) const MAX_MIRRORS: usize = 32;

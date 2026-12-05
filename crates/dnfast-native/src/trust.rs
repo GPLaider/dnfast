@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::{
     os::{fd::AsRawFd, unix::fs::FileExt},
     path::PathBuf,

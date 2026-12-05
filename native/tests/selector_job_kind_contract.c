@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 #include <solv/pool.h>
 #include <solv/queue.h>
 #include <solv/solver.h>

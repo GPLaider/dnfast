@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #[derive(Debug, thiserror::Error)]
 pub enum StateError {
     #[error("journal I/O failure: {0}")]

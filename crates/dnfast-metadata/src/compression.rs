@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::{
     cell::RefCell,
     io::{self, BufRead, BufReader, Read, Write},

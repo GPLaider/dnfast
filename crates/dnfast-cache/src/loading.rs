@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::{collections::BTreeSet, fs, path::PathBuf};
 
 use dnfast_metadata::{parse_repomd, parse_repomd_records, validate_filelists_generation};

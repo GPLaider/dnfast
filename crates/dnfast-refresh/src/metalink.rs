@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use quick_xml::{Reader, events::Event};
 use sha2::Digest;
 

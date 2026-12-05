@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "dnfast_native.h"
 
 #include <stdint.h>

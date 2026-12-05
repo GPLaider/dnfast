@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use dnfast_state::{FaultPlan, FaultPoint, JournalStore, RecoveryAction, TransactionId, recover};
 use std::{io::Write, sync::Arc};
 

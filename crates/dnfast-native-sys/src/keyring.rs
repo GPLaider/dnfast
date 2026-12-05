@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::marker::PhantomData;
 use std::ptr::NonNull;
 use std::rc::Rc;

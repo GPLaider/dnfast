@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::ffi::{CStr, c_char};
 use std::ptr::NonNull;
 
