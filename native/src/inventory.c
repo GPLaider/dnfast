@@ -356,3 +356,27 @@ const dnfast_inventory_record *dnfast_inventory_get(
     if (context == NULL || index >= context->inventory_count) return NULL;
     return &context->inventory[index];
 }
+
+dnfast_status dnfast_rpm_expand_macro(const char *expression,
+                                      char **out_value,
+                                      dnfast_error *error) {
+    if (expression == NULL || expression[0] == '\0' || out_value == NULL) {
+        return dnfast_set_error(error, DNFAST_STATUS_INVALID_ARGUMENT,
+                                "rpm", "rpmExpand", "macro expression is invalid");
+    }
+    *out_value = NULL;
+#ifdef DNFAST_NATIVE_REAL
+    dnfast_status status = dnfast_inventory_prepare_rpm(error);
+    if (status != DNFAST_STATUS_OK) return status;
+    char *expanded = rpmExpand(expression, NULL);
+    if (expanded == NULL) {
+        return dnfast_set_error(error, DNFAST_STATUS_NATIVE_FAILURE,
+                                "rpm", "rpmExpand", "RPM macro expansion failed");
+    }
+    *out_value = expanded;
+    return DNFAST_STATUS_OK;
+#else
+    return dnfast_set_error(error, DNFAST_STATUS_UNSUPPORTED_ABI,
+                            "rpm", "rpmExpand", "real native build disabled");
+#endif
+}

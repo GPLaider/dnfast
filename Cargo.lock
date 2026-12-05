@@ -611,6 +611,7 @@ dependencies = [
 name = "dnfast-repo"
 version = "0.1.0"
 dependencies = [
+ "dnfast-native-sys",
  "rustix",
  "sequoia-openpgp",
  "sha2 0.11.0",

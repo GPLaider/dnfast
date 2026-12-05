@@ -49,6 +49,9 @@ dnfast_status dnfast_modulemd_parse_json(const uint8_t *yaml,
                                          size_t yaml_size,
                                          char **json,
                                          dnfast_error *out_error);
+dnfast_status dnfast_rpm_expand_macro(const char *expression,
+                                      char **out_value,
+                                      dnfast_error *out_error);
 void dnfast_string_free(char *value);
 
 typedef struct dnfast_limits {

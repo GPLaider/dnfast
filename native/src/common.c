@@ -23,8 +23,8 @@
 
 #ifdef DNFAST_NATIVE_REAL
 _Static_assert(LIBSOLV_VERSION_MAJOR == 0 && LIBSOLV_VERSION_MINOR == 7 &&
-                   LIBSOLV_VERSION_PATCH == 39,
-               "dnfast requires libsolv 0.7.39 headers");
+                   LIBSOLV_VERSION_PATCH >= 39,
+               "dnfast requires libsolv >= 0.7.39 and < 0.8 headers");
 _Static_assert(sizeof(Pool *) == sizeof(void *) && sizeof(Repo *) == sizeof(void *) &&
                    sizeof(Solver *) == sizeof(void *) &&
                    sizeof(Transaction *) == sizeof(void *) &&
@@ -135,8 +135,40 @@ static const char *dnfast_soname(size_t index) {
     return override == NULL || override[0] == '\0' ? defaults[index] : override;
 }
 
+static int dnfast_has_library_override(void) {
+    static const char *const variables[] = {
+        "DNFAST_LIBSOLV", "DNFAST_LIBSOLVEXT", "DNFAST_LIBRPM", "DNFAST_LIBRPMIO"
+    };
+    for (size_t index = 0; index < 4; ++index) {
+        const char *override = getenv(variables[index]);
+        if (override != NULL && override[0] != '\0') {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 dnfast_status dnfast_load_libraries(dnfast_library libraries[4],
                                     dnfast_error *error) {
+#ifdef DNFAST_NATIVE_REAL
+    if (solv_version_major != 0 || solv_version_minor != 7 ||
+        solv_version_patch < 39 || solv_version[0] == '\0') {
+        return dnfast_set_error(
+            error, DNFAST_STATUS_UNSUPPORTED_ABI, "solv", "solv_version",
+            "runtime libsolv version is outside the supported 0.7.39+ ABI range");
+    }
+    if (RPMVERSION == NULL || RPMVERSION[0] == '\0') {
+        return dnfast_set_error(
+            error, DNFAST_STATUS_UNSUPPORTED_ABI, "rpm", "RPMVERSION",
+            "runtime librpm version is unavailable");
+    }
+    /* When built with DNFAST_NATIVE_REAL, libsolv/libsolvext/librpm/librpmio
+     * are directly ELF-linked. Avoid redundant dlopen/dlsym/dlclose on every
+     * context open unless an explicit probe override variable is configured. */
+    if (!dnfast_has_library_override()) {
+        return DNFAST_STATUS_OK;
+    }
+#endif
     static const char *const components[] = {"solv", "solvext", "rpm", "rpmio"};
     static const dnfast_requirement requirements[] = {
         {0, "pool_create"}, {0, "pool_free"},
@@ -227,16 +259,6 @@ dnfast_status dnfast_load_libraries(dnfast_library libraries[4],
             return status;
         }
     }
-#ifdef DNFAST_NATIVE_REAL
-    if (solv_version_major != 0 || solv_version_minor != 7 ||
-        solv_version_patch != 39 || strcmp(solv_version, "0.7.39") != 0) {
-        dnfast_status status = dnfast_set_error(
-            error, DNFAST_STATUS_UNSUPPORTED_ABI, "solv", "solv_version",
-            "runtime libsolv version differs from locked ABI");
-        dnfast_unload_libraries(libraries);
-        return status;
-    }
-#endif
     return DNFAST_STATUS_OK;
 }
 
