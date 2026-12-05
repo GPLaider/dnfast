@@ -8,7 +8,7 @@ use crate::{
     url_policy::{validate_https, validate_https_endpoint},
 };
 use dnfast_cache::{Cache, RepomdAuthentication, SelectedOrigin};
-use dnfast_metadata::{AuxiliaryRecord, parse_repomd_records};
+use dnfast_metadata::{AuxiliaryRecord, parse_repomd_records, verify_repomd_monotonicity};
 use std::{
     sync::{Mutex, OnceLock},
     time::Instant,
@@ -158,6 +158,14 @@ impl<'a, T: Transport + Sync> Refresher<'a, T> {
                 digest: snapshot.digest,
                 packages: snapshot.packages.len(),
             });
+        }
+        if let Ok(previous) = self
+            .cache
+            .open_current_verified_complete_generation(repository)
+            && let Ok(previous_records) = parse_repomd_records(previous.repomd().bytes())
+        {
+            verify_repomd_monotonicity(&previous_records.freshness, &records.freshness)
+                .map_err(|error| RefreshError::Metadata(error.to_string()))?;
         }
         let primary_url = origin
             .artifact_url(&records.primary.href)

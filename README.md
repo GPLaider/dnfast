@@ -58,6 +58,11 @@ sudo dnfast daemon warm --repo fedora
 `repo refresh` and package-changing commands require root. `plan` writes a solved, reviewable,
 canonical plan to the mandatory absolute `--output` path. Plans are bound to the exact RPMDB,
 metadata, repository policy, package digests, and trust material and expire after five minutes.
+Matching stock Fedora `.repo` files, `repo_gpgcheck` defaults to `false` (HTTPS transport plus
+Metalink SHA-256 verification for metadata; mandatory OpenPGP signature and fingerprint verification
+for RPM packages) and can be enabled per repository with `repo_gpgcheck=true`; see
+[`docs/safety.md`](docs/safety.md) for the exact metadata trust, rollback-monotonicity, OpenPGP v4
+scope, and `rpmdb` state-reconciliation boundaries.
 The convenience mutation commands and root `plan` are daemonless by default. Each command opens
 the generation-bound immutable `.solv` cache through `mmap`, builds one libsolv pool, and releases
 it after the result. A Btrfs-protected RPMDB generation receipt can reuse the exact published
@@ -104,7 +109,12 @@ boundary. Plugin, COPR, system-upgrade, and offline commands are not implemented
 `dnfast` does not claim DNF5 policy or state compatibility. Here, COPR means repository-management
 commands inside dnfast; installing the dnfast RPM from a Fedora COPR repository remains supported.
 
-## Verified performance scope
+## Preliminary performance measurements (2026-07-19)
+
+> [!NOTE]
+> The figures below are preliminary single-host measurements (`n=5` derived-cold trials and `n=9`
+> process-cold trials). They do not yet represent a completed `BENCH_REPETITIONS=15` KVM matrix
+> under [`BENCHMARK_X86_PROTOCOL.md`](BENCHMARK_X86_PROTOCOL.md).
 
 On the tested Fedora 44 x86_64 host, an exact-fair derived-cold planning comparison retained the
 same raw Fedora metadata, removed both tools' derived solver caches, disabled application network,
@@ -113,16 +123,17 @@ the median was **12.82 seconds and 237,716 KiB peak RSS**, compared with DNF5 at
 541,024 KiB**. A separate daemonless process-cold matrix also favored dnfast in all four tested
 selectors across nine trials each.
 
-These measurements apply only to the documented hardware, repository generation, and supported
-command paths. See the complete methodology, earlier contrary cells, and remaining limitations in
-[`docs/performance-results-20260719.md`](docs/performance-results-20260719.md).
+These preliminary measurements apply only to the documented hardware, repository generation, and
+supported command paths. See the complete methodology, earlier contrary cells, and remaining
+limitations in [`docs/performance-results-20260719.md`](docs/performance-results-20260719.md).
 
 ## Native build and test
 
-The real native path requires the Fedora libsolv, librpm, Nettle, and Clang development packages
-(`libsolv-devel rpm-devel nettle-devel clang`). Clang is used by the locked Nettle bindings
-build; runtime metadata-signature verification uses Sequoia OpenPGP. Build and test explicitly so
-a missing native or cryptographic toolchain cannot be mistaken for a successful product build:
+The real native path requires the Fedora libsolv, librpm, OpenSSL, Nettle, and Clang development
+packages (`libsolv-devel rpm-devel openssl-devel nettle-devel clang`). System OpenSSL 3 is used for
+HTTPS transport (`native-tls`), and Clang is used by the locked Nettle bindings build; runtime
+metadata-signature verification uses Sequoia OpenPGP. Build and test explicitly so a missing native
+or cryptographic toolchain cannot be mistaken for a successful product build:
 
 ```bash
 DNFAST_NATIVE_REAL=1 cargo build --offline --locked --workspace --all-targets
