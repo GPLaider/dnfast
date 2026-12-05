@@ -120,6 +120,11 @@ unsafe extern "C" {
         json: *mut *mut c_char,
         error: *mut RawError,
     ) -> i32;
+    fn dnfast_rpm_expand_macro(
+        expression: *const c_char,
+        out_value: *mut *mut c_char,
+        error: *mut RawError,
+    ) -> i32;
     fn dnfast_string_free(value: *mut c_char);
     fn dnfast_limits_default() -> RawLimits;
     fn dnfast_release_unused_memory();
@@ -321,6 +326,42 @@ pub fn parse_modulemd_json(yaml: &[u8]) -> Result<String, NativeError> {
             message: "native module catalog is not UTF-8".into(),
         });
     // SAFETY: `value` is the allocation returned by the successful native call
+    // and has not previously been freed.
+    unsafe { dnfast_string_free(value) };
+    copied
+}
+
+pub fn expand_rpm_macro(expression: &str) -> Result<String, NativeError> {
+    let expression = c_string(expression)?;
+    let mut value = std::ptr::null_mut();
+    let mut error = empty_error();
+    // SAFETY: `expression` is a live NUL-terminated string and `value`/`error`
+    // are valid writable out-pointers for the synchronous native call.
+    let status = unsafe { dnfast_rpm_expand_macro(expression.as_ptr(), &mut value, &mut error) };
+    if status != 0 {
+        return Err(take_error(&mut error));
+    }
+    if value.is_null() {
+        return Err(NativeError {
+            status: 7,
+            component: "rpm".into(),
+            symbol: "rpmExpand".into(),
+            message: "native RPM macro expansion returned null".into(),
+        });
+    }
+    // SAFETY: `value` is a live NUL-terminated heap allocation returned by
+    // `dnfast_rpm_expand_macro` and owned exclusively by this function until
+    // freed via `dnfast_string_free`.
+    let copied = unsafe { CStr::from_ptr(value) }
+        .to_str()
+        .map(str::to_owned)
+        .map_err(|_| NativeError {
+            status: 7,
+            component: "rpm".into(),
+            symbol: "rpmExpand".into(),
+            message: "native RPM macro expansion is not UTF-8".into(),
+        });
+    // SAFETY: `value` was allocated by `rpmExpand` in `dnfast_rpm_expand_macro`
     // and has not previously been freed.
     unsafe { dnfast_string_free(value) };
     copied

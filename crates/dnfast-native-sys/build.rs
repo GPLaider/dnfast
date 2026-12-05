@@ -37,14 +37,16 @@ fn main() {
     if std::env::var("DNFAST_NATIVE_REAL").as_deref() == Ok("1") {
         let solv = pkg_config::Config::new()
             .cargo_metadata(false)
-            .exactly_version("0.7.39")
+            .range_version("0.7.39".."0.8.0")
             .probe("libsolv")
-            .unwrap_or_else(|error| panic!("libsolv 0.7.39 build contract failed: {error}"));
+            .unwrap_or_else(|error| {
+                panic!("libsolv >= 0.7.39, < 0.8.0 build contract failed: {error}")
+            });
         let rpm = pkg_config::Config::new()
             .cargo_metadata(false)
-            .exactly_version("6.0.1")
+            .range_version("6.0.1".."7.0.0")
             .probe("rpm")
-            .unwrap_or_else(|error| panic!("RPM 6.0.1 build contract failed: {error}"));
+            .unwrap_or_else(|error| panic!("RPM >= 6.0.1, < 7.0.0 build contract failed: {error}"));
         let modulemd = pkg_config::Config::new()
             .cargo_metadata(false)
             .atleast_version("2.15.2")

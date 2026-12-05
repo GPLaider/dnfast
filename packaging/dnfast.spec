@@ -8,8 +8,8 @@ URL:            https://github.com/GPLaider/dnfast
 Source0:        https://github.com/GPLaider/%{name}/releases/download/v%{version}/%{name}-%{version}.tar.gz
 Source1:        https://github.com/GPLaider/%{name}/releases/download/v%{version}/%{name}-%{version}-vendor.tar.gz
 
-# The native ABI and full host/KVM gates are currently verified only on this architecture.
-ExclusiveArch:  x86_64
+# Native solver/RPM ABI is currently supported on x86_64 and aarch64.
+ExclusiveArch:  x86_64 aarch64
 
 BuildRequires:  cargo >= 1.85
 BuildRequires:  rust >= 1.85
@@ -18,9 +18,11 @@ BuildRequires:  gcc
 BuildRequires:  nettle-devel
 BuildRequires:  pkgconf-pkg-config
 BuildRequires:  pkgconfig(libzstd)
-BuildRequires:  pkgconfig(libsolv) = 0.7.39
+BuildRequires:  pkgconfig(libsolv) >= 0.7.39
+BuildRequires:  pkgconfig(libsolv) < 0.8
 BuildRequires:  pkgconfig(modulemd-2.0) >= 2.15.2
-BuildRequires:  pkgconfig(rpm) = 6.0.1
+BuildRequires:  pkgconfig(rpm) >= 6.0.1
+BuildRequires:  pkgconfig(rpm) < 7.0
 BuildRequires:  systemd-rpm-macros
 BuildRequires:  zstd
 
