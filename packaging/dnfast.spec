@@ -65,7 +65,10 @@ cargo build --offline --locked --release -p dnfast-cli -p dnfast-executor --bins
 export CARGO_HOME=%{_builddir}/dnfast-cargo-home
 export DNFAST_NATIVE_REAL=1
 export ZSTD_SYS_USE_PKG_CONFIG=1
-cargo test --offline --locked --workspace --all-targets -- --test-threads=1
+# Skip the mount-namespace ENOSPC test in unprivileged RPM/COPR mock chroots;
+# it runs in privileged CI.
+cargo test --offline --locked --workspace --all-targets -- --test-threads=1 \
+    --skip bounded_journal_filesystem_enospc_keeps_prepared_authoritative
 
 %install
 install -Dpm0755 target/release/dnfast %{buildroot}%{_bindir}/dnfast
