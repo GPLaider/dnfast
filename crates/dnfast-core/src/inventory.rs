@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::{collections::HashSet, sync::OnceLock};
 
 use serde::{Deserialize, Serialize};

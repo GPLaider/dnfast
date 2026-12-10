@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use dnfast_core::{Action, CanonicalDocument};
 use dnfast_solver::{CanonicalSolverPlan, NativeSolveOutput, PlanBuilder, ReSolveContract};
 

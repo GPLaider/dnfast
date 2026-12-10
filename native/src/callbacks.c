@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "internal.h"
 
 dnfast_status dnfast_callback_check(const dnfast_callbacks *callbacks,

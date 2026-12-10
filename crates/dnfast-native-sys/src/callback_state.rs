@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::{
     ffi::c_void,
     panic::{AssertUnwindSafe, catch_unwind},

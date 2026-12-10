@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::path::{Component, Path, PathBuf};
 
 use sequoia_openpgp::{cert::CertParser, parse::Parse};

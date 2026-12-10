@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use dnfast_executor::{MountRoot, Staging};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

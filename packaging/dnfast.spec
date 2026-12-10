@@ -18,6 +18,7 @@ BuildRequires:  gcc
 BuildRequires:  nettle-devel
 BuildRequires:  pkgconf-pkg-config
 BuildRequires:  pkgconfig(libzstd)
+BuildRequires:  pkgconfig(openssl)
 BuildRequires:  pkgconfig(libsolv) >= 0.7.39
 BuildRequires:  pkgconfig(libsolv) < 0.8
 BuildRequires:  pkgconfig(modulemd-2.0) >= 2.15.2

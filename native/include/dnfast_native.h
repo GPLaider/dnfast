@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 #ifndef DNFAST_NATIVE_H
 #define DNFAST_NATIVE_H
 

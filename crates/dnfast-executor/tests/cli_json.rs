@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::{ffi::OsString, os::unix::ffi::OsStringExt, process::Command};
 
 #[test]

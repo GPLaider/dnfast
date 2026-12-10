@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::{fs, io::Write};
 
 use dnfast_metadata::{

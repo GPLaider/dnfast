@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use crate::{PlanningBytes, PlanningError, PlanningRepository, PlanningSnapshot};
 
 const MAX_COMPS_OPEN_BYTES: u64 = 128 * 1024 * 1024;

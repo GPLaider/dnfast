@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 fn main() {
     println!("cargo:rerun-if-env-changed=DNFAST_NATIVE_REAL");
     println!("cargo:rerun-if-changed=../../native/include/dnfast_native.h");

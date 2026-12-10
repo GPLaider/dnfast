@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::{fs, path::PathBuf};
 
 use dnfast_cache::{Cache, CacheError, SelectedOrigin};

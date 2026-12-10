@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 use std::{io::Read, time::Duration};
 
 use url::Url;
@@ -236,13 +237,18 @@ impl HttpArtifactTransport {
     }
 
     fn with_tls(root_certs: ureq::tls::RootCerts) -> Self {
-        use ureq::tls::TlsConfig;
+        use ureq::tls::{TlsConfig, TlsProvider};
         let agent = ureq::Agent::config_builder()
             .https_only(true)
             .max_redirects(0)
             .max_redirects_will_error(true)
             .timeout_global(Some(Duration::from_secs(45)))
-            .tls_config(TlsConfig::builder().root_certs(root_certs).build())
+            .tls_config(
+                TlsConfig::builder()
+                    .provider(TlsProvider::NativeTls)
+                    .root_certs(root_certs)
+                    .build(),
+            )
             .build()
             .new_agent();
         Self { agent }

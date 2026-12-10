@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 void pool_create(void) {}
 void pool_free(void) {}
 void solver_create(void) {}
