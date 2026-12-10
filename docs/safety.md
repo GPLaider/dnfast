@@ -20,10 +20,22 @@ namespace binding aborts the operation.
 
 Metadata refresh disables redirects, requires HTTPS sources, and, for Metalink, validates repomd
 size and SHA-256 before accepting a mirror. Primary and filelists compressed/open SHA-256 and size
-values from repomd are mandatory and checked before publication. When `repo_gpgcheck=true`, dnfast
-also downloads `repomd.xml.asc` and verifies the detached OpenPGP signature with the repository's
-root-owned key bundle at the refresh timestamp. The verified primary and signing fingerprints,
-key-bundle digest, and signature digest are bound into the cache generation and planning snapshot.
+values from repomd are mandatory and checked before publication. Consistent with stock Fedora
+`.repo` files (which do not ship `repomd.xml.asc` signatures), `repo_gpgcheck` defaults to `false`:
+in that default mode, metadata authenticity relies on HTTPS transport (`TransportOnly`) plus
+Metalink SHA-256 verification while RPM package verification remains mandatory (`gpgcheck=true`,
+`pkg_gpgcheck=true`, isolated keyring, and explicit primary fingerprint allowlist). When a
+repository sets `repo_gpgcheck=true`, dnfast also downloads `repomd.xml.asc` and verifies the
+detached OpenPGP signature with the repository's root-owned key bundle at the refresh timestamp; the
+verified primary and signing fingerprints, key-bundle digest, and signature digest are bound into
+the cache generation and planning snapshot.
+
+`dnfast` parses `<revision>` and per-record `<timestamp>` fields from `repomd.xml` and rejects any
+refresh whose effective timestamp or numeric revision moves backwards relative to the previously
+accepted cached generation for that repository, or strips previously present timestamps. Monotonicity
+protects against metadata rollback relative to local cached state, but without externally signed
+short-lived timestamps (e.g., TUF) or operator-enforced freshness windows it does not by itself
+prevent an upstream freeze attack that withholds newer repository publications.
 
 An apparently unchanged refresh is not a stale-cache shortcut. Dnfast first fetches the current
 repomd and requires an exact byte digest match. Reuse then requires a freshly verified repository
@@ -80,7 +92,10 @@ metadata size and SHA-256. Key bundles are hashed into the planning snapshot; co
 fingerprints are explicit policy. Librpm verifies the RPM signature using an isolated repository
 keyring, and dnfast checks package NEVRA, architecture, vendor, and authorized signer before adding
 the artifact to the transaction. Merely naming a downloaded key in repository configuration never
-authorizes it.
+authorizes it. Key-bundle loading, metadata signature verification, and native RPM signer identity
+matching currently accept OpenPGP v4 (40-hex SHA-1 fingerprint) certificates and signatures and fail
+closed on OpenPGP v6 packets; OpenPGP v6 support is planned follow-up work for future RPM 6 key
+migrations.
 
 The five-minute limit applies to prepared plans and tokens. A repository snapshot's
 `valid_at_unix` records when its immutable trust evidence was published; it is not itself a

@@ -34,7 +34,8 @@ pub use primary::{
 pub use relations::{MAX_RELATIONS, MAX_RELATIONS_PER_PACKAGE, Relation, RelationFlags};
 pub use repomd::{
     AuxiliaryRecord, MAX_PRIMARY_COMPRESSED_BYTES, MAX_PRIMARY_OPEN_BYTES, MetadataRecord,
-    PrimaryRecord, RepomdRecords, parse_repomd, parse_repomd_records,
+    PrimaryRecord, RepomdFreshness, RepomdRecords, parse_repomd, parse_repomd_records,
+    verify_repomd_monotonicity, verify_repomd_not_stale,
 };
 pub use search::search;
 pub use updateinfo::{Advisory, AdvisoryPackage, AdvisoryReference, UpdateInfo, parse_updateinfo};
