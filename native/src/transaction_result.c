@@ -11,7 +11,11 @@ dnfast_status dnfast_transaction_verify_db(dnfast_context *context, dnfast_error
      * want to verify.  Reuse preserves the full rpmtsVerifyDB check while
      * avoiding that redundant setup and I/O. */
     rpmts ts = context->inventory_write_ts;
-    int failed = context->transaction_fail_callback == 6 || ts == NULL ||
+    int failed =
+#ifdef DNFAST_TEST_FIXTURES
+        context->transaction_fail_callback == 6 ||
+#endif
+        ts == NULL ||
         context->inventory_write_txn == NULL || rpmtsVerifyDB(ts) != 0;
     return failed ? dnfast_set_error(error, DNFAST_STATUS_NATIVE_FAILURE,
         "rpm", "rpmtsVerifyDB", "rpmdb verification failed") : DNFAST_STATUS_OK;
@@ -55,6 +59,7 @@ dnfast_transaction_phase dnfast_transaction_get_phase(const dnfast_context *cont
 #endif
 }
 
+#ifdef DNFAST_TEST_FIXTURES
 void dnfast_transaction_fixture_fail_callback(dnfast_context *context, uint8_t point) {
 #ifdef DNFAST_NATIVE_REAL
     if (context != NULL && point >= 1 && point <= 7)
@@ -63,3 +68,4 @@ void dnfast_transaction_fixture_fail_callback(dnfast_context *context, uint8_t p
     (void)context; (void)point;
 #endif
 }
+#endif

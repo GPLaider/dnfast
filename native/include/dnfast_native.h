@@ -329,14 +329,16 @@ dnfast_transaction_counts dnfast_transaction_get_counts(
     const dnfast_context *context);
 dnfast_transaction_phase dnfast_transaction_get_phase(
     const dnfast_context *context);
-void dnfast_transaction_fixture_fail_callback(dnfast_context *context,
-                                              uint8_t point);
 uint64_t dnfast_inventory_keyring_sequence(const dnfast_context *context);
 uint64_t dnfast_inventory_rpmdb_sequence(const dnfast_context *context);
+#ifdef DNFAST_TEST_FIXTURES
+void dnfast_transaction_fixture_fail_callback(dnfast_context *context,
+                                              uint8_t point);
 void dnfast_inventory_fixture_fail_next_test(dnfast_context *context);
 void dnfast_inventory_fixture_reset_global_counts(void);
 uint64_t dnfast_inventory_fixture_global_test_count(void);
 uint64_t dnfast_inventory_fixture_global_real_count(void);
+#endif
 const char *dnfast_inventory_backend(const dnfast_context *context);
 const char *dnfast_inventory_cookie(const dnfast_context *context);
 const char *dnfast_inventory_rpm_version(const dnfast_context *context);
