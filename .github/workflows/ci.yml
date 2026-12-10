@@ -15,12 +15,12 @@ jobs:
       options: --privileged
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install native toolchain
         run: >-
-          dnf5 install -y --allowerasing cargo cargo-deny clang clippy gcc
-          libmodulemd-devel libsolv-devel nettle-devel openssl-devel
-          pkgconf-pkg-config rpm-devel rust rustfmt util-linux zstd
+          dnf5 install -y --allowerasing binutils cargo cargo-deny clang clippy
+          gcc libmodulemd-devel libsolv-devel make nettle-devel openssl-devel
+          pkgconf-pkg-config rpm-build rpm-devel rust rustfmt util-linux zstd
       - name: Prepare a trusted workspace
         run: |
           workspace_uid=$(stat -c '%u' "$GITHUB_WORKSPACE")
@@ -39,6 +39,15 @@ jobs:
           setpriv --reuid="$CI_UID" --regid="$CI_GID" --clear-groups
           env HOME="$CI_HOME" cargo fmt --manifest-path "$CI_WORKSPACE/Cargo.toml"
           --all -- --check
+      - name: License and dependency policy
+        run: >-
+          setpriv --reuid="$CI_UID" --regid="$CI_GID" --clear-groups
+          env HOME="$CI_HOME" cargo deny --manifest-path "$CI_WORKSPACE/Cargo.toml"
+          check licenses bans sources
+      - name: Validate RPM spec and COPR recipe
+        run: |
+          rpmspec -P "$CI_WORKSPACE/packaging/dnfast.spec" >/dev/null
+          make -n -C "$CI_WORKSPACE" -f .copr/Makefile outdir=/tmp srpm >/dev/null
       - name: Check
         env:
           DNFAST_NATIVE_REAL: "1"
@@ -61,6 +70,31 @@ jobs:
           env HOME="$CI_HOME" cargo test --manifest-path "$CI_WORKSPACE/Cargo.toml"
           --locked --workspace --all-targets -- --test-threads=1
           --skip bounded_journal_filesystem_enospc_keeps_prepared_authoritative
+      - name: Audit default native library for fault-injection symbols
+        env:
+          DNFAST_NATIVE_REAL: "1"
+        run: |
+          setpriv --reuid="$CI_UID" --regid="$CI_GID" --clear-groups \
+            env HOME="$CI_HOME" cargo build --manifest-path "$CI_WORKSPACE/Cargo.toml" \
+            --locked -p dnfast-native-sys
+          mapfile -t archives < <(find "$CI_WORKSPACE/target/debug/build" -name libdnfast_native.a)
+          test "${#archives[@]}" -gt 0
+          for archive in "${archives[@]}"; do
+            if nm --defined-only "$archive" | grep -E 'dnfast_(transaction|inventory)_fixture_|dnfast_transaction_truncated_duplicate|dnfast_has_library_override'; then
+              echo "Forbidden test-fixture symbol found in default native archive: $archive" >&2
+              exit 1
+            fi
+          done
+      - name: Feature-gated test-fixtures clippy and tests
+        env:
+          DNFAST_NATIVE_REAL: "1"
+        run: |
+          setpriv --reuid="$CI_UID" --regid="$CI_GID" --clear-groups \
+            env HOME="$CI_HOME" cargo clippy --manifest-path "$CI_WORKSPACE/Cargo.toml" \
+            --locked -p dnfast-native-sys -p dnfast-native --features test-fixtures --all-targets -- -D warnings
+          setpriv --reuid="$CI_UID" --regid="$CI_GID" --clear-groups \
+            env HOME="$CI_HOME" cargo test --manifest-path "$CI_WORKSPACE/Cargo.toml" \
+            --locked -p dnfast-native-sys -p dnfast-native --features test-fixtures -- --test-threads=1
       - name: Test privileged mount-namespace ENOSPC recovery
         env:
           DNFAST_NATIVE_REAL: "1"
