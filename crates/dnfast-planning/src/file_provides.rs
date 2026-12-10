@@ -1305,8 +1305,9 @@ fn validate_manifest_layout(
     let mut counted = 0_u64;
     for shard_index in 0..shard_count {
         let mut offset = 0_u64;
-        for bucket_index in shard_index * buckets_per_shard..(shard_index + 1) * buckets_per_shard {
-            let bucket = &manifest.buckets[bucket_index];
+        for bucket in &manifest.buckets
+            [shard_index * buckets_per_shard..(shard_index + 1) * buckets_per_shard]
+        {
             if usize::from(bucket.shard) != shard_index || bucket.offset != offset {
                 return Err(PlanningError::Input(
                     "file-provides manifest bucket layout is invalid".into(),

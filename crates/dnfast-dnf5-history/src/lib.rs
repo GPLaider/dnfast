@@ -165,6 +165,7 @@ struct Api {
         *mut *mut Statement,
         *mut *const c_char,
     ) -> c_int,
+    bind_int64: unsafe extern "C" fn(*mut Statement, c_int, i64) -> c_int,
     step: unsafe extern "C" fn(*mut Statement) -> c_int,
     finalize: unsafe extern "C" fn(*mut Statement) -> c_int,
     column_int64: unsafe extern "C" fn(*mut Statement, c_int) -> i64,
@@ -209,6 +210,10 @@ impl Api {
                 *mut *const c_char,
             ) -> c_int
         );
+        let bind_int64 = symbol!(
+            b"sqlite3_bind_int64\0",
+            unsafe extern "C" fn(*mut Statement, c_int, i64) -> c_int
+        );
         let step = symbol!(
             b"sqlite3_step\0",
             unsafe extern "C" fn(*mut Statement) -> c_int
@@ -246,6 +251,7 @@ impl Api {
             open_v2,
             close_v2,
             prepare_v2,
+            bind_int64,
             step,
             finalize,
             column_int64,
@@ -322,17 +328,26 @@ impl Database {
     }
 
     fn transactions(&self, limit: Option<i64>) -> Result<Vec<Transaction>, HistoryError> {
-        let suffix = limit
-            .map(|value| format!(" LIMIT {value}"))
-            .unwrap_or_default();
-        let sql = format!(
-            "SELECT t.id,t.dt_begin,t.dt_end,COALESCE(s.name,'Unknown'),t.user_id,\
-             t.releasever,COALESCE(t.description,''),COUNT(i.id) FROM trans t \
-             LEFT JOIN trans_state s ON s.id=t.state_id LEFT JOIN trans_item i ON i.trans_id=t.id \
-             GROUP BY t.id,t.dt_begin,t.dt_end,s.name,t.user_id,t.releasever,t.description \
-             ORDER BY t.id DESC{suffix}"
-        );
-        let mut statement = self.prepare(&sql)?;
+        let mut statement = match limit {
+            Some(value) => {
+                let mut stmt = self.prepare(
+                    "SELECT t.id,t.dt_begin,t.dt_end,COALESCE(s.name,'Unknown'),t.user_id,\
+                     t.releasever,COALESCE(t.description,''),COUNT(i.id) FROM trans t \
+                     LEFT JOIN trans_state s ON s.id=t.state_id LEFT JOIN trans_item i ON i.trans_id=t.id \
+                     GROUP BY t.id,t.dt_begin,t.dt_end,s.name,t.user_id,t.releasever,t.description \
+                     ORDER BY t.id DESC LIMIT ?1",
+                )?;
+                stmt.bind_int64(1, value)?;
+                stmt
+            }
+            None => self.prepare(
+                "SELECT t.id,t.dt_begin,t.dt_end,COALESCE(s.name,'Unknown'),t.user_id,\
+                 t.releasever,COALESCE(t.description,''),COUNT(i.id) FROM trans t \
+                 LEFT JOIN trans_state s ON s.id=t.state_id LEFT JOIN trans_item i ON i.trans_id=t.id \
+                 GROUP BY t.id,t.dt_begin,t.dt_end,s.name,t.user_id,t.releasever,t.description \
+                 ORDER BY t.id DESC",
+            )?,
+        };
         let mut rows = Vec::new();
         while statement.step()? == Step::Row {
             rows.push(transaction_row(&statement)?);
@@ -341,13 +356,13 @@ impl Database {
     }
 
     fn transaction(&self, id: i64) -> Result<Option<Transaction>, HistoryError> {
-        let sql = format!(
+        let mut statement = self.prepare(
             "SELECT t.id,t.dt_begin,t.dt_end,COALESCE(s.name,'Unknown'),t.user_id,\
              t.releasever,COALESCE(t.description,''),COUNT(i.id) FROM trans t \
              LEFT JOIN trans_state s ON s.id=t.state_id LEFT JOIN trans_item i ON i.trans_id=t.id \
-             WHERE t.id={id} GROUP BY t.id,t.dt_begin,t.dt_end,s.name,t.user_id,t.releasever,t.description"
-        );
-        let mut statement = self.prepare(&sql)?;
+             WHERE t.id=?1 GROUP BY t.id,t.dt_begin,t.dt_end,s.name,t.user_id,t.releasever,t.description",
+        )?;
+        statement.bind_int64(1, id)?;
         if statement.step()? == Step::Done {
             return Ok(None);
         }
@@ -361,7 +376,7 @@ impl Database {
     }
 
     fn items(&self, id: i64) -> Result<Vec<TransactionItem>, HistoryError> {
-        let sql = format!(
+        let mut statement = self.prepare(
             "SELECT n.name,r.epoch,r.version,r.release,a.name,COALESCE(repo.repoid,''),\
              action.name,reason.name,state.name FROM trans_item ti \
              JOIN rpm r ON r.item_id=ti.item_id JOIN pkg_name n ON n.id=r.name_id \
@@ -369,9 +384,9 @@ impl Database {
              JOIN trans_item_action action ON action.id=ti.action_id \
              JOIN trans_item_reason reason ON reason.id=ti.reason_id \
              JOIN trans_item_state state ON state.id=ti.state_id \
-             WHERE ti.trans_id={id} ORDER BY ti.id"
-        );
-        let mut statement = self.prepare(&sql)?;
+             WHERE ti.trans_id=?1 ORDER BY ti.id",
+        )?;
+        statement.bind_int64(1, id)?;
         let mut rows = Vec::new();
         while statement.step()? == Step::Row {
             if rows.len() >= MAX_TRANSACTION_ITEMS {
@@ -434,6 +449,19 @@ struct Query<'a> {
 }
 
 impl Query<'_> {
+    fn bind_int64(&mut self, index: c_int, value: i64) -> Result<(), HistoryError> {
+        // SAFETY: raw is a live prepared statement exclusively borrowed by this
+        // Query and sqlite3_bind_int64 takes only scalar arguments.
+        let status = unsafe { (self.database.api.bind_int64)(self.raw, index, value) };
+        if status != SQLITE_OK {
+            return Err(HistoryError::Database(error_message(
+                &self.database.api,
+                self.database.raw,
+            )));
+        }
+        Ok(())
+    }
+
     fn step(&mut self) -> Result<Step, HistoryError> {
         if self.finished {
             return Ok(Step::Done);
@@ -551,5 +579,10 @@ mod tests {
         if rustix::process::geteuid().as_raw() == 0 {
             assert!(matches!(list_system(0), Err(HistoryError::Limit(_))));
         }
+    }
+
+    #[test]
+    fn sqlite_abi_resolves_parameterized_bind_symbol() {
+        assert!(Api::load().is_ok());
     }
 }

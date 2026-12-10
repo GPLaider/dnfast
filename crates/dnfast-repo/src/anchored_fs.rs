@@ -31,20 +31,6 @@ pub(crate) fn read_root_file(
     Ok(bytes)
 }
 
-pub(crate) fn validate_root_executable(path: &Path, owner: u32) -> Result<(), MutationError> {
-    let executable = open_root_regular_file(path, owner)?;
-    let stat = fstat(&executable)
-        .map_err(|_| MutationError::new(path, 0, "cannot inspect trusted executable"))?;
-    if stat.st_mode & 0o111 == 0 {
-        return Err(MutationError::new(
-            path,
-            0,
-            "trusted executable is not executable",
-        ));
-    }
-    Ok(())
-}
-
 pub(crate) fn read_system_gpg_key(
     path: &Path,
     directory: &Path,

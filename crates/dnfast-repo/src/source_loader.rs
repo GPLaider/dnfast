@@ -2,7 +2,6 @@ use std::{
     collections::BTreeSet,
     os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
-    process::Command,
 };
 
 use crate::{
@@ -12,7 +11,6 @@ use crate::{
 
 const MAIN_PATH: &str = "/etc/dnf/dnf.conf";
 const MAX_CONFIG_FILES: usize = 256;
-const TRUSTED_RPM_PATH: &str = "/usr/bin/rpm";
 
 struct SystemVariables {
     releasever: String,
@@ -109,51 +107,51 @@ fn load_mutation_profile_owned(
 }
 
 fn system_variables_from_rpm() -> Result<SystemVariables, MutationError> {
-    let releasever = trusted_rpm_evaluate("%{?fedora}")?;
+    let fedora = trusted_rpm_evaluate("%{?fedora}")?;
+    let releasever = if fedora.is_empty() {
+        trusted_rpm_evaluate("%{?rhel}")?
+    } else {
+        fedora
+    };
     let basearch = trusted_rpm_evaluate("%{_arch}")?;
     system_variables_from_values(&releasever, &basearch)
 }
 
 fn trusted_rpm_evaluate(expression: &str) -> Result<String, MutationError> {
-    let executable = Path::new(TRUSTED_RPM_PATH);
-    anchored_fs::validate_root_executable(executable, 0)?;
-    let output = Command::new(executable)
-        .env_clear()
-        .args(["--eval", expression])
-        .output()
-        .map_err(|_| {
-            MutationError::new(executable, 0, "cannot evaluate trusted RPM system variable")
-        })?;
-    if !output.status.success() {
-        return Err(MutationError::new(
-            executable,
-            0,
-            "trusted RPM system variable evaluation failed",
-        ));
-    }
-    String::from_utf8(output.stdout)
+    dnfast_native_sys::expand_rpm_macro(expression)
         .map(|value| value.trim_end_matches(['\n', '\r']).to_owned())
         .map_err(|_| {
             MutationError::new(
-                executable,
+                Path::new("<system-rpm>"),
                 0,
-                "trusted RPM system variable is not valid UTF-8",
+                "cannot evaluate native RPM system variable",
             )
         })
+}
+
+fn is_valid_releasever(releasever: &str) -> bool {
+    if releasever.is_empty() || releasever.len() > 32 {
+        return false;
+    }
+    let mut parts = releasever.split('.');
+    let first = parts.next().unwrap_or("");
+    let second = parts.next();
+    if parts.next().is_some() {
+        return false;
+    }
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    digits(first) && second.is_none_or(digits)
 }
 
 fn system_variables_from_values(
     releasever: &str,
     basearch: &str,
 ) -> Result<SystemVariables, MutationError> {
-    if releasever.is_empty()
-        || releasever.len() > 32
-        || !releasever.bytes().all(|byte| byte.is_ascii_digit())
-    {
+    if !is_valid_releasever(releasever) {
         return Err(MutationError::new(
             Path::new("<system-rpm>"),
             0,
-            "invalid Fedora releasever",
+            "invalid RPM releasever",
         ));
     }
     if !matches!(basearch, "aarch64" | "x86_64") {
@@ -477,10 +475,13 @@ mod tests {
 
     #[test]
     fn system_variable_values_reject_missing_and_malicious_rpm_output_before_profile_loading() {
-        // Given missing, authority-shaped, and unsupported architecture RPM macro outputs.
+        // Given missing, authority-shaped, malformed, and unsupported architecture RPM macro outputs.
         for (releasever, basearch) in [
             ("", "aarch64"),
             ("44\nhttps://attacker.invalid", "aarch64"),
+            (".9", "aarch64"),
+            ("9.", "aarch64"),
+            ("9.4.1", "aarch64"),
             ("44", "evil"),
         ] {
             // When the root-system boundary parses the values before any repository profile exists.
@@ -492,6 +493,9 @@ mod tests {
                 "must reject releasever={releasever:?}, basearch={basearch:?}"
             );
         }
+        assert!(system_variables_from_values("44", "x86_64").is_ok());
+        assert!(system_variables_from_values("9", "x86_64").is_ok());
+        assert!(system_variables_from_values("9.4", "aarch64").is_ok());
     }
 
     #[test]
@@ -523,5 +527,13 @@ mod tests {
             error.to_string(),
             "<variables>:0: unresolved repository variable: HOME"
         );
+    }
+
+    #[test]
+    fn native_rpm_macro_expansion_resolves_system_variables_without_shellout() {
+        let variables = super::system_variables_from_rpm()
+            .expect("native librpm rpmExpand must resolve Fedora/RHEL releasever and basearch");
+        assert!(super::is_valid_releasever(&variables.releasever));
+        assert!(matches!(variables.basearch.as_str(), "aarch64" | "x86_64"));
     }
 }
